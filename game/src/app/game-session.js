@@ -9,7 +9,7 @@ import { SKERRY_TW7 } from '../flight/aircraft-spec.js';
 import { checkAirframeContacts, createContactReport } from '../flight/airframe-contacts.js';
 import { addDamage, createAircraftSystems, overallDamage, stepSystems } from '../flight/aircraft-systems.js';
 import { createFlightBody, placeOnGround, stepFlight } from '../flight/flight-dynamics.js';
-import { createGateCourse } from '../mission/gate-course.js';
+import { createGateCourse, disposeObject } from '../mission/gate-course.js';
 import { MISSIONS, RUNWAY_09_START, missionById } from '../mission/mission-catalog.js';
 import { createMissionRun, recordDrop, scoreRun, updateMissionRun } from '../mission/mission-run.js';
 import { createSupplyDrops, rateDrop } from '../mission/supply-drops.js';
@@ -60,8 +60,11 @@ export function createGameSession(parts) {
   }
 
   function clearCourse() {
-    if (game.course) scene.remove(game.course.group);
     if (game.drops) game.drops.dispose();
+    else if (game.course) {
+      scene.remove(game.course.group);
+      disposeObject(game.course.group);
+    }
     game.course = null;
     game.drops = null;
   }
@@ -135,6 +138,7 @@ export function createGameSession(parts) {
       run: { nextGate: game.run.nextGate, elapsed: game.run.elapsed, phase: game.run.phase },
       throttle: input.controls.throttle,
       flapNotch: input.controls.flapNotch,
+      coachStep: game.coach ? game.coach.step : null,
       label: game.course.frames[game.run.nextGate - 1].label,
     };
   }
@@ -152,6 +156,7 @@ export function createGameSession(parts) {
     input.reset(cp.throttle);
     input.controls.flapNotch = cp.flapNotch;
     input.controls.flaps = cp.flapNotch / 2;
+    if (game.coach && cp.coachStep !== null) game.coach.step = cp.coachStep;
     effects.clear();
     chase.snapBehind(b, groundAt(b.position.x, b.position.z));
     screens.hideAll();
@@ -197,7 +202,7 @@ export function createGameSession(parts) {
       game.mission.kind === 'drops'
         ? ['Drops', game.run.drops.map((d) => `${Math.round(d.distance)} m (${d.verdict})`).join(', ')]
         : ['Gates', `${game.run.nextGate} of ${game.course.frames.length}`],
-      ['Touchdown', td ? `${td.verdict.grade}, ${td.verdict.fpm} fpm on runway ${td.facts.runway}` : 'None'],
+      ['Touchdown', td ? `${td.verdict.grade}, ${td.verdict.fpm} fpm ${td.facts.onRunway ? 'on' : 'on the grass beside'} runway ${td.facts.runway}` : 'None'],
       ['Landing notes', td ? td.verdict.notes.slice(1).map((n, i) => (i === 0 ? n : n[0].toLowerCase() + n.slice(1))).join(', ') : ''],
       ['Fuel left', `${Math.round(fuelLeft * 100)} %`],
       ['Damage', `${Math.round(damage * 100)} %`],
@@ -322,6 +327,7 @@ export function createGameSession(parts) {
 
   function stepSimulation() {
     const b = game.body;
+    if (game.run.phase === 'ready' && input.controls.throttle < 0.15) input.controls.brake = 1;
     copyVec(previous, b.position);
     stepSystems(game.systems, input.controls, b, spec, STEP);
     stepFlight(b, input.controls, game.systems, world, spec, STEP);
@@ -395,7 +401,7 @@ export function createGameSession(parts) {
     let status = 'Open the throttle to start the clock';
     const noun = game.mission.kind === 'drops' ? 'Drop' : 'Gate';
     if (run.phase === 'flying' || run.phase === 'ready') status = next ? `${noun} ${run.nextGate + 1} of ${frames.length}: ${next.label}` : status;
-    if (run.phase === 'landing') status = 'Land on runway 09 or 27';
+    if (run.phase === 'landing') status = 'Land at Calder Field, runway 09 or 27';
     if (run.phase === 'rolling') status = 'Brake to a stop on the runway';
     if (game.state === 'crashed') status = 'Crashed';
     const coachPrompt = game.coach ? currentPrompt(game.coach) : null;

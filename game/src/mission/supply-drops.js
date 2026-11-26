@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { sampleGround } from '../world/island-terrain.js';
+import { disposeObject } from './gate-course.js';
 
 const CRATE_DRAG = 0.004;
 const CANOPY_DRAG = 0.085;
@@ -126,7 +127,11 @@ export function createSupplyDrops(mission, field, scene) {
     },
     dispose() {
       scene.remove(group);
-      for (const crate of crates) scene.remove(crate.group);
+      disposeObject(group);
+      for (const crate of crates) {
+        scene.remove(crate.group);
+        disposeObject(crate.group);
+      }
     },
   };
 }

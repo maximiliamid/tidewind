@@ -47,13 +47,21 @@ export function createScreens(root, actions) {
   let current = null;
 
   /** Keeps Tab inside `panel` and focuses its first control (antislop A11Y modal pattern). */
+  function tabStops(panel) {
+    return [...panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((node) => {
+      if (node.type !== 'radio' || node.checked) return true;
+      return !panel.querySelector(`input[type="radio"][name="${node.name}"]:checked`);
+    });
+  }
+
   function trapFocus(panel) {
-    const focusable = panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-    if (focusable.length === 0) return () => {};
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
+    const initial = tabStops(panel);
+    if (initial.length === 0) return () => {};
     const onKeydown = (event) => {
       if (event.key !== 'Tab') return;
+      const stops = tabStops(panel);
+      const first = stops[0];
+      const last = stops[stops.length - 1];
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -63,7 +71,7 @@ export function createScreens(root, actions) {
       }
     };
     panel.addEventListener('keydown', onKeydown);
-    first.focus({ preventScroll: true });
+    initial[0].focus({ preventScroll: true });
     return () => panel.removeEventListener('keydown', onKeydown);
   }
 

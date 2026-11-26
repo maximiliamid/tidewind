@@ -33,7 +33,8 @@ export function judgeTouchdown(facts) {
   } else {
     notes.push('Off the runway');
   }
-  if (bank > 6 || crab > 8 || !facts.onRunway) index = Math.min(index + 1, GRADES.length - 1);
+  if (facts.noseFirst) notes.push('Nose wheel first');
+  if (bank > 6 || crab > 8 || !facts.onRunway || facts.noseFirst) index = Math.min(index + 1, GRADES.length - 1);
   const grade = GRADES[index];
   return { grade: grade.name, points: grade.points, fpm, collapsed: false, notes };
 }

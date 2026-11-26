@@ -76,16 +76,19 @@ export function updateMissionRun(run, body, from, dt, events) {
   }
 
   const airborne = body.gear.wheelsOnGround === 0;
-  if (airborne) {
+  if (airborne && run.phase === 'rolling' && body.heightAboveGround > 4) {
+    run.phase = 'landing';
+    run.touchdown = null;
+    events.push({ kind: 'go-around' });
+  }
+  // Touchdowns are judged when the main wheels meet the ground, so a nose-wheel-first arrival still counts.
+  if (body.gear.mainOnGround === 0) {
     run.airborneFor += dt;
-    if (run.phase === 'rolling' && body.heightAboveGround > 4) {
-      run.phase = 'landing';
-      run.touchdown = null;
-      events.push({ kind: 'go-around' });
-    }
+    if (body.gear.wheelsOnGround > 0 && run.airborneFor > 1.5) run.noseFirst = true;
   } else {
-    if (run.airborneFor > 1.5 && body.gear.mainOnGround > 0) {
+    if (run.airborneFor > 1.5) {
       const facts = touchdownFacts(body);
+      facts.noseFirst = run.noseFirst === true;
       const verdict = judgeTouchdown(facts);
       run.lastTouchdown = { facts, verdict };
       events.push({ kind: 'touchdown', facts, verdict });
@@ -95,6 +98,7 @@ export function updateMissionRun(run, body, from, dt, events) {
       }
     }
     run.airborneFor = 0;
+    run.noseFirst = false;
   }
 
   if (run.phase === 'rolling' && body.groundSpeed < 1.2 && isOnAirfield(body.position.x, body.position.z)) {
@@ -127,8 +131,11 @@ export function scoreRun(run, fuelLeftFraction, damage) {
   let medal = 'Completed';
   if (par) {
     const softLanding = grade === 'Greased' || grade === 'Smooth';
-    if (run.elapsed <= par.gold && softLanding && damage < 0.15) medal = 'Gold';
-    else if (run.elapsed <= par.silver && grade !== 'Hard' && damage < 0.4) medal = 'Silver';
+    const worstDrop = run.drops.reduce((worst, d) => Math.max(worst, d.distance), 0);
+    const dropsForGold = run.mission.kind !== 'drops' || worstDrop < 30;
+    const dropsForSilver = run.mission.kind !== 'drops' || worstDrop < 80;
+    if (run.elapsed <= par.gold && softLanding && damage < 0.15 && dropsForGold) medal = 'Gold';
+    else if (run.elapsed <= par.silver && grade !== 'Hard' && damage < 0.4 && dropsForSilver) medal = 'Silver';
     else medal = 'Bronze';
   }
   return { score, timeBonus, landingPoints, fuelPoints, dropPoints, damagePenalty, medal, grade, elapsed: run.elapsed, fuelLeftFraction, damage };

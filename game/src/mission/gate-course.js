@@ -81,10 +81,38 @@ export function createGateCourse(mission) {
           line.geometry = new THREE.BufferGeometry();
         }
         line.geometry.setFromPoints(points);
-        line.computeLineDistances();
+        writeLineDistances(line.geometry, points);
       }
     },
   };
+}
+
+/** Fills the dashed line's distance attribute in place (one buffer per point count, not one per frame). */
+function writeLineDistances(geometry, points) {
+  let distances = geometry.getAttribute('lineDistance');
+  if (!distances || distances.count !== points.length) {
+    distances = new THREE.BufferAttribute(new Float32Array(points.length), 1);
+    geometry.setAttribute('lineDistance', distances);
+  }
+  let sum = 0;
+  distances.array[0] = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    sum += points[i].distanceTo(points[i - 1]);
+    distances.array[i] = sum;
+  }
+  distances.needsUpdate = true;
+}
+
+/** Frees the GPU buffers of every mesh and line under `root`. */
+export function disposeObject(root) {
+  root.traverse((node) => {
+    if (node.geometry) node.geometry.dispose();
+    const materials = Array.isArray(node.material) ? node.material : node.material ? [node.material] : [];
+    for (const material of materials) {
+      for (const value of Object.values(material)) if (value && value.isTexture) value.dispose();
+      material.dispose();
+    }
+  });
 }
 
 /**
