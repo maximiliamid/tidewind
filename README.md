@@ -60,7 +60,7 @@ Every file is local and the game makes no network request. Graphics presets (Low
 ## Credits and licences
 
 - Tidewind code: MIT, see `LICENSE`.
-- [Three.js](https://threejs.org) r170 (npm `three@0.170.0`), MIT, vendored as `game/vendor/three.module.min.js` with its licence in `game/vendor/three-LICENSE.txt`; the addons `Water`, `GLTFLoader`, `RGBELoader` and `BufferGeometryUtils` from the same package, unchanged, in `game/vendor/three-addons/`; `waternormals.jpg` from the three.js repository at tag r170.
+- [Three.js](https://threejs.org) r170 (npm `three@0.170.0`), MIT, vendored as `game/vendor/three.module.min.js` with its licence in `game/vendor/three-LICENSE.txt`; the `Water` addon from the same package, unchanged, in `game/vendor/three-addons/`; `waternormals.jpg` from the three.js repository at tag r170.
 - [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal and Jarod Guest, [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) by Amal Kumar and [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, from Poly Haven, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), unchanged files (the sky is turned at run time to match the sun).
 - B612 by the B612 Project and Big Shoulders Stencil Display, both SIL Open Font License 1.1, in `game/vendor/fonts/` with their licences.
 - Built with Claude Code for make.fun's "Make the best flight game" bounty.

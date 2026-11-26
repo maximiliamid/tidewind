@@ -5,7 +5,7 @@
 // blur; the 2K file is 4.4 MB and costs one texture fetch per sky pixel either way.
 
 import * as THREE from 'three';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { loadHdrTexture } from './hdr-texture.js';
 
 const HDR_URL = './assets/sky/kloppenheim_06_puresky_2k.hdr';
 /** Where the HDR's sun is in the image: u across (0..1). */
@@ -32,12 +32,11 @@ export function hdrRotationFor(sunDir) {
 export async function applySkyEnvironment(renderer, scene, sunDir, manager) {
   let hdr;
   try {
-    hdr = await new RGBELoader(manager).loadAsync(HDR_URL);
+    hdr = await loadHdrTexture(HDR_URL, manager);
   } catch (error) {
     console.warn('Tidewind: the HDR sky did not load, keeping the fallback sky.', error);
     return false;
   }
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromEquirectangular(hdr).texture;
   pmrem.dispose();

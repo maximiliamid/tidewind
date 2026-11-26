@@ -26,8 +26,10 @@ function writeJson(key, value) {
 export function loadSettings() {
   const prefersReducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaults = { graphics: 'high', aircraft: 'mig-23mld', showFps: false, invertPitch: false, assist: true, reduceMotion: prefersReducedMotion, mouseSensitivity: 1, volume: 0.7 };
-  const saved = readJson(SETTINGS_KEY) ?? {};
-  return { ...defaults, ...saved };
+  const saved = readJson(SETTINGS_KEY);
+  // Settings saved before there was a choice of aircraft belong to Skerry pilots, whose records are the Skerry's.
+  if (saved && !('aircraft' in saved)) saved.aircraft = 'skerry-tw7';
+  return { ...defaults, ...(saved ?? {}) };
 }
 
 export function saveSettings(settings) {

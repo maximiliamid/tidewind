@@ -5,11 +5,12 @@
 // left still rather than pretending.
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * How the file maps onto the body axes (forward -Z, up +Y, origin at the centre of gravity), measured when the
  * model was prepared. `url` is null until a model is installed, so a missing model costs no failed request.
+ * Installing one also means vendoring three.js r170's examples/jsm/loaders/GLTFLoader.js, unchanged, under
+ * vendor/three-addons/loaders/: the loader is imported only when there is a model to load.
  */
 const FIT = Object.freeze({
   url: null,
@@ -132,6 +133,7 @@ export function wrapJetModel(model, maxAnisotropy) {
 export async function loadJetModel(manager, maxAnisotropy) {
   if (!FIT.url) return null;
   try {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
     const gltf = await new GLTFLoader(manager).loadAsync(FIT.url);
     return wrapJetModel(gltf.scene, maxAnisotropy);
   } catch (error) {

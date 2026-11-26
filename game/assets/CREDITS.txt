@@ -5,13 +5,14 @@ Every file the game uses is stored under game/ and loaded from there; the game m
 
 Tidewind
   The game's code, interface and procedural models (airfield, sea stacks, Heron Arch, lighthouse, wind
-  turbines, stand-in trees, the Skerry TW-7) and its synthesized sounds.
+  turbines, stand-in trees, the Skerry TW-7) and its synthesized sounds, including the Radiance .hdr
+  reader that loads the sky (src/world/hdr-texture.js).
   Licence: MIT, see LICENSE in the repository.
 
 three.js r170
   Source: npm three@0.170.0, integrity sha512-FQK+LEpYc0fBD+J8g6oSEyyNzjp+Q7Ks1C568WWaoMRLW+TkNNWmenWeGgJjV105Gd+p/2ql1ZcjYvNiPZBhuQ==
-  Files: vendor/three.module.min.js; vendor/three-addons/objects/Water.js, loaders/GLTFLoader.js,
-  loaders/RGBELoader.js, utils/BufferGeometryUtils.js, copied byte for byte from the same package.
+  Files: vendor/three.module.min.js and vendor/three-addons/objects/Water.js, copied byte for byte
+  from the same package.
   Licence: MIT, see vendor/three-LICENSE.txt.
   Changes: none to the files. At run time src/world/ocean-surface.js edits a copy of Water's shader text
   (seabed tint and shoreline foam, a 2 % instead of 30 % reflection at normal incidence, the sun glint

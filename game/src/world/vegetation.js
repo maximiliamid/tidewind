@@ -7,7 +7,6 @@
 // matrices. The built-in kinds are low-poly stand-ins; createVegetation takes glTF kinds in their place.
 
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom, fractalNoise } from '../core/seeded-noise.js';
 import { CALDER_FIELD, LIGHTHOUSE, WORLD_SEED } from './island-layout.js';
 import { sampleGround } from './island-terrain.js';
@@ -15,12 +14,48 @@ import { sampleGround } from './island-terrain.js';
 const CHUNK = 800;
 
 /**
- * Bakes a trunk and crown into one smooth-shaded geometry with per-vertex colours (the crown is tinted per
- * instance): conifers as three stacked cones, broadleaf trees as a cluster of three rounded crowns.
+ * Bakes [geometry, colour] parts into one indexed geometry with per-vertex colours. Vertices at the same place
+ * with the same colour are welded (to 0.1 mm), so the normals computed afterwards average across faces and a
+ * crown shades as one soft mass instead of facets. The parts' own geometries are disposed.
+ */
+function bakeParts(parts) {
+  const slots = new Map();
+  const positions = [];
+  const colours = [];
+  const index = [];
+  for (const [geometry, colour] of parts) {
+    const p = geometry.attributes.position;
+    const order = geometry.index;
+    const tint = colour.getHexString();
+    const count = order ? order.count : p.count;
+    for (let n = 0; n < count; n += 1) {
+      const i = order ? order.getX(n) : n;
+      const key = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)},${tint}`;
+      let slot = slots.get(key);
+      if (slot === undefined) {
+        slot = positions.length / 3;
+        slots.set(key, slot);
+        positions.push(p.getX(i), p.getY(i), p.getZ(i));
+        colours.push(colour.r, colour.g, colour.b);
+      }
+      index.push(slot);
+    }
+    geometry.dispose();
+  }
+  const baked = new THREE.BufferGeometry();
+  baked.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  baked.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  baked.setIndex(index);
+  baked.computeVertexNormals();
+  return baked;
+}
+
+/**
+ * A stand-in tree as one smooth-shaded geometry, its crown tinted per instance: conifers as three stacked cones,
+ * broadleaf trees as a cluster of three rounded crowns, both on a short trunk.
  */
 function standInGeometry(kind) {
-  const parts = [];
-  parts.push([new THREE.CylinderGeometry(0.2, 0.32, 2.6, 6, 1, true).translate(0, 1.3, 0), new THREE.Color('#5f4a3a')]);
+  const parts = [[new THREE.CylinderGeometry(0.2, 0.32, 2.6, 6, 1, true).translate(0, 1.3, 0), new THREE.Color('#5f4a3a')]];
   if (kind === 'conifer') {
     parts.push([new THREE.ConeGeometry(2.4, 3.8, 8, 1, true).translate(0, 3.6, 0), new THREE.Color('#ffffff')]);
     parts.push([new THREE.ConeGeometry(1.9, 3.3, 8, 1, true).translate(0, 5.3, 0), new THREE.Color('#f2f2f2')]);
@@ -30,22 +65,7 @@ function standInGeometry(kind) {
     parts.push([new THREE.IcosahedronGeometry(1.6, 0).scale(1, 0.85, 1).translate(1.3, 3.7, 0.6), new THREE.Color('#ececec')]);
     parts.push([new THREE.IcosahedronGeometry(1.5, 0).scale(1, 0.85, 1).translate(-1.1, 3.9, -0.8), new THREE.Color('#f4f4f4')]);
   }
-  const geometries = parts.map(([g, colour]) => {
-    g.deleteAttribute('uv');
-    const count = g.attributes.position.count;
-    const colours = new Float32Array(count * 3);
-    for (let i = 0; i < count; i += 1) colours.set([colour.r, colour.g, colour.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    return g.index ? g.toNonIndexed() : g;
-  });
-  const merged = mergeGeometries(geometries, false);
-  for (const g of geometries) g.dispose();
-  // Rounded shading: vertices welded by position and colour, normals averaged, so crowns read as soft masses.
-  merged.deleteAttribute('normal');
-  const welded = mergeVertices(merged);
-  merged.dispose();
-  welded.computeVertexNormals();
-  return welded;
+  return bakeParts(parts);
 }
 
 /** The low-poly stand-in kinds: { conifer, broadleaf }, each { parts, tints, scale }. Owned by the woods. */
