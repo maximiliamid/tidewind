@@ -46,7 +46,7 @@ export function createScreens(root, actions) {
   let release = null;
   let current = null;
 
-  /** Keeps Tab inside `panel` and focuses its first control (antislop A11Y modal pattern). */
+  /** Keeps Tab inside `panel` and focuses its first control (the accessible modal pattern). */
   function tabStops(panel) {
     return [...panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((node) => {
       if (node.type !== 'radio' || node.checked) return true;

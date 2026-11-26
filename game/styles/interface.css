@@ -1,4 +1,4 @@
-/* Tidewind interface: menus and overlays over the live 3D view (DESIGN-001).
+/* Tidewind interface: menus and overlays over the live 3D view.
    Chart-slate panels so text stays readable over any sky; chalk text; signal orange only for the primary
    action and focus; B612 (cockpit display type) for text, Big Shoulders Stencil for titles. */
 
@@ -49,7 +49,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--slate)
 #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 62%, rgba(12, 21, 28, 0.32) 100%); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Pointer affordance once, in the base layer (antislop R-39). */
+/* Pointer affordance once, in the base layer, so every control shows it can be used. */
 a[href], button, summary, select, label[for], label:has(> input[type="checkbox"], > input[type="radio"]), input[type="checkbox"], input[type="radio"], input[type="range"] { cursor: pointer; }
 :disabled, [aria-disabled="true"] { cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }

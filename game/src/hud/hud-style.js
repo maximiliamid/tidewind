@@ -1,4 +1,4 @@
-// Shared HUD tokens (DESIGN-001): chart-slate panels, chalk text, one signal-orange accent for the next
+// Shared HUD design tokens: chart-slate panels, chalk text, one signal-orange accent for the next
 // gate, sea glass for confirmations, beacon red for warnings. B612 for every number and label.
 
 export const COLOURS = Object.freeze({
