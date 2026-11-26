@@ -123,7 +123,7 @@ export function createScreens(root, actions) {
       const column = el(
         'div',
         { class: 'title-column panel' },
-        el('header', {}, el('h1', { class: 'wordmark' }, 'TIDEWIND'), el('p', { class: 'wordmark-sub' }, 'Fly the Skerry TW-7 around Calder Isle. Thread the gates, watch your fuel and damage, and land it gently on runway 09.')),
+        el('header', {}, el('p', { class: 'wordmark', 'aria-hidden': 'true' }, 'TIDEWIND'), el('p', { class: 'wordmark-sub' }, 'Fly the Skerry TW-7 around Calder Isle. Thread the gates, watch your fuel and damage, and land it gently on runway 09.')),
         el('nav', { 'aria-label': 'Missions' }, list, el('div', { class: 'button-row' }, button('Settings', () => actions.openSettings('title')), button('Controls', () => actions.openControls('title')))),
         el('footer', {}, el('p', { class: 'note' }, notice ?? 'Keyboard and mouse. Best runs are saved in this browser only.')),
       );
