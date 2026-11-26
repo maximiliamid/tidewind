@@ -1,0 +1,123 @@
+/* Tidewind interface: menus and overlays over the live 3D view (DESIGN-001).
+   Chart-slate panels so text stays readable over any sky; chalk text; signal orange only for the primary
+   action and focus; B612 (cockpit display type) for text, Big Shoulders Stencil for titles. */
+
+@font-face {
+  font-family: 'B612';
+  src: url('../vendor/fonts/b612-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'B612';
+  src: url('../vendor/fonts/b612-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Big Shoulders Stencil Display';
+  src: url('../vendor/fonts/big-shoulders-stencil-display-800.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+
+:root {
+  --slate: #13212c;
+  --slate-panel: rgba(19, 33, 44, 0.9);
+  --slate-raised: #1c2f3c;
+  --chalk: #f2efe6;
+  --haze: #a9b6bf;
+  --orange: #ff7a2e;
+  --sea-glass: #8fd3c7;
+  --red: #ff5a4e;
+  --radius-panel: 6px;
+  --radius-control: 4px;
+  --space-1: 6px;
+  --space-2: 12px;
+  --space-3: 20px;
+  --space-4: 32px;
+  --font-text: 'B612', 'Segoe UI', system-ui, sans-serif;
+  --font-title: 'Big Shoulders Stencil Display', 'B612', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--slate); color: var(--chalk); font-family: var(--font-text); }
+#world-view, #hud-layer { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#world-view { touch-action: none; }
+#hud-layer { pointer-events: none; }
+/* Darkens only the frame edges: pulls the eye to the flight path and keeps edge HUD text legible. */
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 62%, rgba(12, 21, 28, 0.32) 100%); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Pointer affordance once, in the base layer (antislop R-39). */
+a[href], button, summary, select, label[for], label:has(> input[type="checkbox"], > input[type="radio"]), input[type="checkbox"], input[type="radio"], input[type="range"] { cursor: pointer; }
+:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+.screen { position: fixed; inset: 0; display: flex; padding: var(--space-3); pointer-events: none; }
+.screen[hidden] { display: none; }
+.screen > * { pointer-events: auto; }
+.screen--centre { align-items: center; justify-content: center; background: rgba(12, 21, 28, 0.38); }
+.screen--title { align-items: stretch; justify-content: flex-start; padding-left: clamp(16px, 6vw, 96px); }
+.screen--side { align-items: center; justify-content: flex-start; padding-left: clamp(16px, 6vw, 96px); }
+
+.panel { background: var(--slate-panel); border-radius: var(--radius-panel); padding: var(--space-3) var(--space-3) var(--space-3); max-width: 100%; }
+.panel--dialog { width: min(540px, 100%); background: var(--slate); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45); max-height: calc(100vh - 40px); overflow-y: auto; }
+
+.title-column { width: min(470px, 100%); display: flex; flex-direction: column; gap: var(--space-3); align-self: center; max-height: calc(100vh - 40px); overflow-y: auto; }
+.wordmark { font-family: var(--font-title); font-weight: 800; font-size: clamp(56px, 7vw, 84px); line-height: 0.9; letter-spacing: 0.01em; margin: 0; color: var(--chalk); }
+.wordmark-sub { margin: var(--space-1) 0 0; font-size: 15px; line-height: 1.5; color: var(--chalk); }
+.screen-title { font-family: var(--font-title); font-weight: 800; font-size: 52px; line-height: 0.95; margin: 0 0 var(--space-2); }
+.lede { font-size: 17px; line-height: 1.5; margin: 0 0 var(--space-3); }
+.note { font-size: 13px; line-height: 1.5; color: var(--haze); margin: 0; }
+
+.mission-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.mission { border-top: 1px solid rgba(169, 182, 191, 0.28); padding-top: var(--space-2); display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-2); align-items: center; }
+.mission:first-child { border-top: 0; padding-top: 0; }
+.mission h2 { font-family: var(--font-title); font-weight: 800; font-size: 30px; line-height: 1; margin: 0; grid-column: 1; }
+.mission p { margin: 0; grid-column: 1 / -1; font-size: 14px; line-height: 1.45; }
+.mission .mission-best { color: var(--sea-glass); font-size: 13px; }
+.mission .mission-best--empty { color: var(--haze); }
+.mission .button { grid-column: 2; grid-row: 1; }
+
+.button-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.button { font: 700 15px/1 var(--font-text); min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-control); border: 2px solid rgba(242, 239, 230, 0.7); background: transparent; color: var(--chalk); transition: background-color 120ms ease, border-color 120ms ease; }
+.button:hover { background: rgba(242, 239, 230, 0.12); border-color: var(--chalk); }
+.button:active { background: rgba(242, 239, 230, 0.22); }
+.button--primary { background: var(--orange); border-color: var(--orange); color: var(--slate); }
+.button--primary:hover { background: #ff9152; border-color: #ff9152; }
+.button--primary:active { background: #e8692a; border-color: #e8692a; }
+.button kbd { font: inherit; opacity: 0.8; margin-left: 6px; }
+
+.logbook { display: grid; grid-template-columns: max-content 1fr; gap: 8px var(--space-3); margin: 0 0 var(--space-2); font-size: 15px; }
+.logbook dt { color: var(--haze); }
+.logbook dd { margin: 0; color: var(--chalk); font-weight: 700; }
+.medal { font-family: var(--font-title); font-weight: 800; font-size: 26px; margin: 0 0 var(--space-3); color: var(--sea-glass); }
+.cause { font-size: 20px; line-height: 1.4; margin: 0 0 var(--space-2); font-weight: 700; }
+
+.settings-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.settings-form fieldset { border: 1px solid rgba(169, 182, 191, 0.35); border-radius: var(--radius-control); padding: var(--space-2); margin: 0; }
+.settings-form legend { padding: 0 var(--space-1); color: var(--haze); font-size: 13px; }
+.choice-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.choice-row label, .toggle { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; font-size: 15px; }
+.toggle small { display: block; color: var(--haze); font-size: 12.5px; }
+input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-color: var(--orange); }
+input[type="range"] { width: 100%; accent-color: var(--orange); }
+
+.keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px var(--space-3); margin: 0; font-size: 14.5px; }
+.keys dt { font-weight: 700; color: var(--chalk); }
+.keys dd { margin: 0; color: var(--haze); }
+
+.loading { font-size: 18px; align-self: center; margin: 0 auto; }
+
+@media (max-width: 640px) {
+  .screen { padding: 16px; }
+  .screen--title { padding-left: 16px; }
+  .mission { grid-template-columns: 1fr; }
+  .mission .button { grid-column: 1; grid-row: auto; justify-self: start; }
+  .screen-title { font-size: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
