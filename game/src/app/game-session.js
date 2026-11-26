@@ -350,7 +350,10 @@ export function createGameSession(parts) {
     const b = game.body;
     if (game.run.phase === 'ready' && input.controls.throttle < 0.15) input.controls.brake = 1;
     copyVec(previous, b.position);
+    const gearWas = game.systems.gearTarget;
     stepSystems(game.systems, input.controls, b, spec, STEP);
+    // The jet's gear moves on its own: say so when it starts.
+    if (spec.retractsGear && game.systems.gearTarget !== gearWas) toast(game.systems.gearTarget ? 'Gear up' : 'Gear down', 'info', 1.6);
     stepFlight(b, input.controls, game.systems, world, spec, STEP);
     world.time = b.time;
     const contact = checkAirframeContacts(b, game.systems, world, spec, report);

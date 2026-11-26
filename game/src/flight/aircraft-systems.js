@@ -2,7 +2,7 @@
 // faster the harder the engine works, and the airframe takes damage from over-G, overspeed, scrapes and hard
 // landings. Damage costs drag and power, so a battered Skerry climbs worse and burns more getting home.
 
-import { clamp, damp } from '../core/math-utils.js';
+import { MS_TO_KNOTS, clamp, damp, smoothstep } from '../core/math-utils.js';
 
 export const IDLE_RPM = 0.22;
 const FUEL_IDLE_LPS = 0.03;
@@ -14,6 +14,10 @@ export function createAircraftSystems(fuelLitres) {
     throttle: 0,
     rpm: IDLE_RPM,
     reheat: 0,
+    /** Variable geometry (MiG-23): wing sweep 0 = spread at 16 degrees .. 1 = swept to 72; gear 0 = down .. 1 = up. */
+    wingSweep: 0,
+    gear: 0,
+    gearTarget: 0,
     engineRunning: true,
     engineStopReason: '',
     fuelLitres,
@@ -71,6 +75,7 @@ export function stepSystems(systems, controls, body, spec, dt) {
   const running = systems.engineRunning;
   if (spec.engine === 'jet') {
     stepJet(systems, body, spec, running, dt);
+    if (spec.sweepsWings || spec.retractsGear) stepVariableGeometry(systems, controls, body, spec, dt);
     stepStress(systems, body, spec, dt);
     return;
   }
@@ -83,6 +88,29 @@ export function stepSystems(systems, controls, body, spec, dt) {
   systems.propWash = running ? 0.45 * power : 0;
   if (running) systems.fuelLitres = Math.max(0, systems.fuelLitres - (FUEL_IDLE_LPS + (FUEL_FULL_LPS - FUEL_IDLE_LPS) * Math.pow(power, 1.3)) * dt);
   stepStress(systems, body, spec, dt);
+}
+
+/**
+ * The wings and gear, run for the pilot. Wings stay spread (16 degrees) below about 190 kt and whenever the
+ * flaps are out, sweep to 45 degrees by 260 kt and to 72 degrees between 430 and 520 kt, at 8 degrees a
+ * second. The gear comes up once the jet is clear of the ground above 175 kt and goes down below 160 kt, with
+ * flaps, on the ground, or when settling onto the ground below 6 m under 200 kt (not on a fast, low pass
+ * through a gate); it takes 4 s either way.
+ */
+function stepVariableGeometry(systems, controls, body, spec, dt) {
+  const knots = body.airspeed * MS_TO_KNOTS;
+  const flapsOut = controls.flaps > 0.05;
+  if (spec.sweepsWings) {
+    const target = flapsOut ? 0 : 0.5 * smoothstep(190, 260, knots) + 0.5 * smoothstep(430, 520, knots);
+    systems.wingSweep += clamp(target - systems.wingSweep, -dt / 7, dt / 7);
+  }
+  if (spec.retractsGear) {
+    const onGround = body.gear.wheelsOnGround > 0;
+    const settling = body.heightAboveGround < 6 && body.velocity.y < -0.5 && knots < 200;
+    if (onGround || flapsOut || knots < 160 || settling) systems.gearTarget = 0;
+    else if (knots > 175 && body.heightAboveGround > 20) systems.gearTarget = 1;
+    systems.gear += clamp(systems.gearTarget - systems.gear, -dt / 4, dt / 4);
+  }
 }
 
 /** Airframe damage from over-G, negative G and overspeed. */

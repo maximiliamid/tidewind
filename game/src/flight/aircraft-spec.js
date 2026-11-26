@@ -73,17 +73,20 @@ export const SKERRY_TW7 = Object.freeze({
 });
 
 /**
- * The MiG-23 MLD, flown here without weapons and with its wings fixed at the 16 degree landing sweep. Mass,
- * fuel, wing area, span and thrust follow the published figures (10.5 t empty, 5,750 L internal fuel,
- * 37.35 m2, 13.97 m, 83.6 kN dry and about 122 kN with afterburner); the aerodynamic slopes, control rates and
- * the assist's 6 G pull limit are tuned for a keyboard, not taken from a flight manual. Origin at the centre of
- * gravity, forward -Z; the wheel and hull offsets match the 3D model scaled to its real 16.7 m length.
+ * The MiG-23 MLD, flown here without weapons. Mass, fuel, wing area, span and thrust follow the published
+ * figures (10.5 t empty, 5,750 L internal fuel, 37.35 m2, 13.97 m, 83.6 kN dry and about 122 kN with
+ * afterburner); the aerodynamic slopes, control rates and the assist's 6 G pull limit are tuned for a
+ * keyboard, not taken from a flight manual. The wings sweep and the gear retracts on their own
+ * (aircraft-systems.js): that moves the model and the wingtip contacts, not the aerodynamics. Origin at the
+ * centre of gravity, forward -Z; wheels and hull points are measured from the 3D model at its real 16.7 m.
  */
 export const MIG23_MLD = Object.freeze({
   name: 'MiG-23 MLD',
   registration: '23',
   engine: 'jet',
-  restHeightM: 1.82,
+  restHeightM: 1.8,
+  sweepsWings: true,
+  retractsGear: true,
   emptyMassKg: 10550,
   crewMassKg: 100,
   fuelCapacityLitres: 5750,
@@ -144,23 +147,24 @@ export const MIG23_MLD = Object.freeze({
   noseSteerMax: 0.35,
 
   gear: Object.freeze([
-    { id: 'nose', offset: [0, -1.6, -5.25], radius: 0.3, travel: 0.3, stiffness: 260000, damping: 32000, brakes: false, steers: true },
-    { id: 'left main', offset: [-1.33, -1.5, 0.55], radius: 0.42, travel: 0.32, stiffness: 560000, damping: 62000, brakes: true, steers: false },
-    { id: 'right main', offset: [1.33, -1.5, 0.55], radius: 0.42, travel: 0.32, stiffness: 560000, damping: 62000, brakes: true, steers: false },
+    { id: 'nose', offset: [0, -1.585, -5.34], radius: 0.22, travel: 0.3, stiffness: 260000, damping: 32000, brakes: false, steers: true },
+    { id: 'left main', offset: [-1.13, -1.65, 0.62], radius: 0.25, travel: 0.32, stiffness: 560000, damping: 62000, brakes: true, steers: false },
+    { id: 'right main', offset: [1.13, -1.65, 0.62], radius: 0.25, travel: 0.32, stiffness: 560000, damping: 62000, brakes: true, steers: false },
   ]),
 
   hull: Object.freeze([
-    { id: 'nose', label: 'The nose', offset: [0, -0.1, -8.6], fatal: true },
-    { id: 'canopy', label: 'The canopy', offset: [0, 1.05, -4.2], fatal: true },
-    { id: 'left tip', label: 'The left wingtip', offset: [-6.95, 0.2, 1.1], fatal: false },
-    { id: 'right tip', label: 'The right wingtip', offset: [6.95, 0.2, 1.1], fatal: false },
-    { id: 'left wing', label: 'The left wing', offset: [-3.4, 0.25, 0.3], fatal: false },
-    { id: 'right wing', label: 'The right wing', offset: [3.4, 0.25, 0.3], fatal: false },
-    { id: 'left tailplane', label: 'The left tailplane', offset: [-3.5, -0.05, 6.1], fatal: false },
-    { id: 'right tailplane', label: 'The right tailplane', offset: [3.5, -0.05, 6.1], fatal: false },
-    { id: 'nozzle', label: 'The exhaust nozzle', offset: [0, -0.05, 7.6], fatal: false },
-    { id: 'fin', label: 'The fin', offset: [0, 2.85, 6.4], fatal: false },
-    { id: 'belly', label: 'The belly', offset: [0, -0.95, 0.4], fatal: false },
+    { id: 'nose', label: 'The nose', offset: [0, 0.05, -8.74], fatal: true },
+    { id: 'canopy', label: 'The canopy', offset: [0, 1.04, -4.87], fatal: true },
+    // Wing points: `offset` with the wings spread (16 degrees), `swept` at 72 degrees; contacts blend by sweep.
+    { id: 'left tip', label: 'The left wingtip', offset: [-5.61, 0.04, 0.49], swept: [-3.76, 0.04, 4.37], fatal: false },
+    { id: 'right tip', label: 'The right wingtip', offset: [5.61, 0.04, 0.49], swept: [3.76, 0.04, 4.37], fatal: false },
+    { id: 'left wing', label: 'The left wing', offset: [-3.3, 0.25, 0.6], swept: [-2.4, 0.25, 2.5], fatal: false },
+    { id: 'right wing', label: 'The right wing', offset: [3.3, 0.25, 0.6], swept: [2.4, 0.25, 2.5], fatal: false },
+    { id: 'left tailplane', label: 'The left tailplane', offset: [-2.65, -0.05, 6.45], fatal: false },
+    { id: 'right tailplane', label: 'The right tailplane', offset: [2.65, -0.05, 6.45], fatal: false },
+    { id: 'nozzle', label: 'The exhaust nozzle', offset: [0, -0.3, 6.4], fatal: false },
+    { id: 'fin', label: 'The fin', offset: [0, 2.51, 5.83], fatal: false },
+    { id: 'belly', label: 'The belly', offset: [0, -1.41, 0.3], fatal: false },
   ]),
 });
 

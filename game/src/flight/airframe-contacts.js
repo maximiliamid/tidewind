@@ -31,7 +31,10 @@ export function checkAirframeContacts(body, systems, world, spec, report) {
   worldAngularVelocity(body, rates);
   for (let i = 0; i < spec.hull.length; i += 1) {
     const hullPoint = spec.hull[i];
-    rotateVec(offset, body.orientation, setVec(offset, hullPoint.offset[0], hullPoint.offset[1], hullPoint.offset[2]));
+    const o = hullPoint.offset;
+    const s = hullPoint.swept ?? o;
+    const k = hullPoint.swept ? systems.wingSweep ?? 0 : 0;
+    rotateVec(offset, body.orientation, setVec(offset, o[0] + (s[0] - o[0]) * k, o[1] + (s[1] - o[1]) * k, o[2] + (s[2] - o[2]) * k));
     setVec(point, body.position.x + offset.x, body.position.y + offset.y, body.position.z + offset.z);
     world.groundAt(point.x, point.z, ground);
     let surfaceName = '';

@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-flight-game-20261126-0057/maximiliamid/tidewind/rank.svg)](https://make.fun/bounty/best-flight-game-20261126-0057/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261126-0057)
 [![reward](https://make.fun/badge/best-flight-game-20261126-0057/maximiliamid/tidewind/reward.svg)](https://make.fun/bounty/best-flight-game-20261126-0057?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261126-0057)
 
-Tidewind is a flight game for the desktop browser. You fly around Calder Isle at golden hour: thread gates through a sea arch and a mountain valley, drop supply crates that drift with the wind, keep an eye on fuel and damage, and land on a 1 km runway that grades your touchdown. The Skerry TW-7 is a small high-wing island hopper; a MiG-23 MLD jet profile, with its own engine, speeds, camera and wider gate layouts, is offered in Settings when its 3D model is installed (see `game/src/render/jet-model.js`).
+Tidewind is a flight game for the desktop browser. You fly around Calder Isle at golden hour: thread gates through a sea arch and a mountain valley, drop supply crates that drift with the wind, keep an eye on fuel and damage, and land on a 1 km runway that grades your touchdown. Two aircraft: the MiG-23 MLD jet, whose wings sweep back as it speeds up and whose gear folds away after take-off, with its own engine, afterburner, drag chute, camera and wider gate layouts; and the Skerry TW-7, a small high-wing island hopper. Choose in Settings.
 
 ![Heron Arch on the Lantern Run](screenshots/1-heron-arch.jpg)
 
@@ -47,20 +47,22 @@ Flight assist (on by default, in Settings) holds your flight path when the stick
 
 ## How it is built
 
-- `game/src/flight/`: the flight model (lift curve with a stall, induced and wave drag, propeller or turbojet thrust with an afterburner, rate-command handling with angle-of-attack and sideslip stability), spring-damper landing gear with brakes and nose-wheel steering, the jet's drag chute, engine, fuel and damage, airframe contacts that decide crash or scrape, and the aircraft profiles.
-- `game/src/world/`: Calder Isle's height field at 12.5 m (physics samples the same triangles the mesh draws), the terrain in culled chunks with a physically based splat of sand by the shore and triplanar rock on steep ground, Calder Field with painted runway markings and a working PAPI, sea stacks, Heron Arch, the lighthouse and wind turbines with matching colliders, and instanced trees with distance culling.
+- `game/src/flight/`: the flight model (lift curve with a stall, induced and wave drag, propeller or turbojet thrust with an afterburner, rate-command handling with angle-of-attack and sideslip stability), spring-damper landing gear with brakes and nose-wheel steering, the jet's automatic wing sweep, retracting gear and drag chute, engine, fuel and damage, airframe contacts that decide crash or scrape, and the aircraft profiles.
+- `game/src/world/`: Calder Isle's height field at 12.5 m (physics samples the same triangles the mesh draws), the terrain in culled chunks with a physically based splat of sand by the shore and triplanar rock on steep ground, Calder Field with painted runway markings and a working PAPI, sea stacks, Heron Arch, the lighthouse and wind turbines with matching colliders, and instanced woods: detailed trees around the camera, low-poly ones beyond, culled by distance.
 - `game/src/world/sky-environment.js`, `ocean-surface.js`, `game/src/render/horizon-fog.js`: an HDR sky used as background and image-based light, turned so its low sun lines up with the directional light, shadows and the sea's glint; three.js r170's `Water` with a seabed tint and shoreline foam baked from the height field (reflection size per preset, none on Low); and fog whose colour follows the HDR's horizon in each direction.
 - `game/src/mission/`: the mission catalog, gates, supply drops, touchdown grading and the tutorial coach.
 - `game/src/hud/`, `game/src/ui/`: the HUD with its lit instrument panel, and the menus.
 - `game/src/audio/`: engine, wind, stall horn and cues synthesized with WebAudio.
-- `game/src/render/`: the renderer and graphics presets, the procedural aircraft model, the chase camera and particle effects.
+- `game/src/render/`: the renderer and graphics presets, the MiG-23's moving parts (wings, flaps, tailplanes, rudder, gear and doors, ventral fin) with its afterburner and drag chute, the procedural Skerry, the chase camera and particle effects.
 
 Every file is local and the game makes no network request. Graphics presets (Low to Ultra) trade shadows, sea reflections, ground detail, draw distance, resolution and tree count for frame rate. The full asset list with sources, licences and changes is in `game/assets/CREDITS.txt`, and in the game under Credits.
 
 ## Credits and licences
 
 - Tidewind code: MIT, see `LICENSE`.
-- [Three.js](https://threejs.org) r170 (npm `three@0.170.0`), MIT, vendored as `game/vendor/three.module.min.js` with its licence in `game/vendor/three-LICENSE.txt`; the `Water` addon from the same package, unchanged, in `game/vendor/three-addons/`; `waternormals.jpg` from the three.js repository at tag r170.
+- [Three.js](https://threejs.org) r170 (npm `three@0.170.0`), MIT, vendored as `game/vendor/three.module.min.js` with its licence in `game/vendor/three-LICENSE.txt`; the `Water`, `GLTFLoader` and `BufferGeometryUtils` addons from the same package, unchanged, in `game/vendor/three-addons/`; `waternormals.jpg` from the three.js repository at tag r170.
+- [Mig-23 MLD](https://sketchfab.com/3d-models/mig-23-mld-7a13c91f07e042a685b4d265644fdc06) by [Tim Samedov](https://sketchfab.com/citizensnip), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): turned and scaled to 16.70 m, missiles removed, fixed parts merged per material, moving parts split onto hinges, textures re-encoded; the game animates the wings, controls and gear and draws the afterburner and drag chute.
+- Trees from [Quaternius](https://quaternius.com)'s Ultimate Stylized Nature pack, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): four models grounded, scaled to unit height and packed into one file with reduced textures (licence file in `game/assets/trees/`).
 - [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal and Jarod Guest, [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) by Amal Kumar and [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, from Poly Haven, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), unchanged files (the sky is turned at run time to match the sun).
 - B612 by the B612 Project and Big Shoulders Stencil Display, both SIL Open Font License 1.1, in `game/vendor/fonts/` with their licences.
 - Built with Claude Code for make.fun's "Make the best flight game" bounty.

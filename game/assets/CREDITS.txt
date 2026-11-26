@@ -11,12 +11,40 @@ Tidewind
 
 three.js r170
   Source: npm three@0.170.0, integrity sha512-FQK+LEpYc0fBD+J8g6oSEyyNzjp+Q7Ks1C568WWaoMRLW+TkNNWmenWeGgJjV105Gd+p/2ql1ZcjYvNiPZBhuQ==
-  Files: vendor/three.module.min.js and vendor/three-addons/objects/Water.js, copied byte for byte
-  from the same package.
+  Files: vendor/three.module.min.js and vendor/three-addons/: objects/Water.js, loaders/GLTFLoader.js
+  and utils/BufferGeometryUtils.js (which the loader imports), copied byte for byte from the package.
   Licence: MIT, see vendor/three-LICENSE.txt.
   Changes: none to the files. At run time src/world/ocean-surface.js edits a copy of Water's shader text
   (seabed tint and shoreline foam, a 2 % instead of 30 % reflection at normal incidence, the sun glint
   added on its own).
+
+== Aircraft
+
+Mig-23 MLD, by Tim Samedov
+  Source: https://sketchfab.com/3d-models/mig-23-mld-7a13c91f07e042a685b4d265644fdc06
+  Author: https://sketchfab.com/citizensnip
+  Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  File: assets/aircraft/mig-23-mld.glb (4.4 MB), made from the author's glTF download (13.4 MB).
+  Changes: turned and scaled to the real 16.70 m length with the origin at the centre of gravity; the
+  two R-24 missiles removed (Tidewind has no weapons); fixed parts merged per material (222 meshes
+  to 84); wings, flaps, tailplanes, rudder, gear legs and doors and the ventral fin split onto hinged
+  nodes; PNG textures re-encoded as JPEG, except the one that needs transparency. In the game the
+  wings sweep, the flaps, tailplanes and rudder move, the gear retracts, and the afterburner flame,
+  nozzle glow and drag chute are drawn by the game's own code.
+
+== Trees
+
+Ultimate Stylized Nature, by Quaternius
+  Source: https://quaternius.com (the pack's glTF folder)
+  Licence: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/ (assets/trees/
+  Quaternius-License.txt, the pack's own licence file, copied unchanged).
+  File: assets/trees/trees.glb, made from BirchTree_1, BirchTree_4, MapleTree_1 and MapleTree_4 with
+  their bark and leaf textures.
+  Changes: each model grounded at its trunk and scaled to a height of 1 m; the four packed into one
+  file, variants of a species sharing their textures; bark normal maps left out; the autumn-coloured
+  leaf textures turned to grey (brightness evened out) and coloured green by their materials; leaves
+  cut out with alpha testing instead of blending; textures reduced to 512 px. The game draws them near
+  the camera and its own low-poly trees further out.
 
 == Sky
 

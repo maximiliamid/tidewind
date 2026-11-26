@@ -26,6 +26,7 @@ import { SKY_LEVELS, applySkyEnvironment } from './world/sky-environment.js';
 import { createTerrainMaterial, loadTerrainTextures } from './world/terrain-material.js';
 import { createTerrainMesh } from './world/terrain-mesh.js';
 import { createVegetation, disposeVegetation } from './world/vegetation.js';
+import { loadNatureKinds } from './world/nature-models.js';
 import { createWorldQueries } from './world/world-queries.js';
 import { installHorizonFog, restorePlainFog } from './render/horizon-fog.js';
 import { swellNormalMap } from './world/swell-normals.js';
@@ -100,13 +101,15 @@ async function boot() {
   scene.add(ocean.group, createTerrainMesh(field, ground.material));
   // The HDR carries its own clouds; the low-poly puffs only fill the fallback sky.
   if (!skyReady) scene.add(clouds.group);
+  // Detailed trees near the camera (loaded once, shared by every planting); low-poly stand-ins beyond.
+  const natureKinds = await loadNatureKinds(manager);
   const plantTrees = (presetName) => {
     if (trees) {
       scene.remove(trees);
       disposeVegetation(trees);
     }
     const preset = GRAPHICS_PRESETS[presetName] ?? GRAPHICS_PRESETS.high;
-    trees = createVegetation(field, preset.vegetation, { legs: missionLegs(), drawDistance: preset.treeDistance });
+    trees = createVegetation(field, preset.vegetation, { legs: missionLegs(), drawDistance: preset.treeDistance, detail: natureKinds, detailRadius: preset.treeDetail ?? 0 });
     scene.add(trees);
   };
   const airfield = createAirfield(world, sceneRenderer.maxAnisotropy);

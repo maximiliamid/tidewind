@@ -99,14 +99,41 @@ function nearLowLeg(x, z, groundHeight, legs) {
   return false;
 }
 
+/** The stand-ins' heights, so a detailed tree replaces one at the same size. */
+const STAND_IN_HEIGHT = { conifer: 8.3, broadleaf: 6.1 };
+const NEAR_CELL = 200;
+
+/**
+ * Hides stand-in instances inside the near circle, where detailed trees stand instead: their vertices are moved
+ * outside the clip volume, in the colour pass and (through the same patch on a depth material) the shadow pass.
+ */
+function hideInsideNear(material, near) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.nearCentre = near.centre;
+    shader.uniforms.nearRadius = near.radius;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 nearCentre;\nuniform float nearRadius;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+#ifdef USE_INSTANCING
+  vec4 treeOrigin = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  if (distance(treeOrigin.xz, nearCentre.xz) < nearRadius) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif`);
+  };
+  material.customProgramCacheKey = () => 'tree-near-hide';
+  return material;
+}
+
 /**
  * Plants the island's trees. `density` scales the count (graphics preset); `legs` are the mission legs to keep
- * clear ({ ax, ay, az, bx, by, bz }); `kinds` replaces the stand-ins. Returns a group with update(camera).
+ * clear ({ ax, ay, az, bx, by, bz }); `kinds` replaces the stand-ins. With `detail` (kind -> { variants: [[parts]],
+ * tints }) and `detailRadius` > 0, trees within that radius of the camera are drawn as detailed models and the
+ * stand-ins beyond it. Returns a group with update(camera).
  */
-export function createVegetation(field, density = 1, { legs = [], kinds = standInKinds(), drawDistance = 3600 } = {}) {
+export function createVegetation(field, density = 1, { legs = [], kinds = standInKinds(), drawDistance = 3600, detail = null, detailRadius = 0 } = {}) {
   const random = createRandom(WORLD_SEED + 505);
   const ground = {};
   const spots = new Map();
+  const cells = new Map();
   const spacing = 19 / Math.sqrt(Math.max(density, 0.2));
   for (let z = -field.half + 40; z < field.half - 40; z += spacing) {
     for (let x = -field.half + 40; x < field.half - 40; x += spacing) {
@@ -120,9 +147,18 @@ export function createVegetation(field, density = 1, { legs = [], kinds = standI
       const kind = ground.height > 70 || ground.slope > 0.3 ? 'conifer' : random() < 0.65 ? 'broadleaf' : 'conifer';
       const key = `${kind}:${Math.floor((px + field.half) / CHUNK)}:${Math.floor((pz + field.half) / CHUNK)}`;
       if (!spots.has(key)) spots.set(key, { kind, list: [] });
-      spots.get(key).list.push({ x: px, y: ground.height - 0.3, z: pz, scale: random(), turn: random() * Math.PI * 2, tint: random() });
+      const tree = { kind, x: px, y: ground.height - 0.3, z: pz, scale: random(), turn: random() * Math.PI * 2, tint: random() };
+      spots.get(key).list.push(tree);
+      const cell = `${Math.floor(px / NEAR_CELL)}:${Math.floor(pz / NEAR_CELL)}`;
+      if (!cells.has(cell)) cells.set(cell, []);
+      cells.get(cell).push(tree);
     }
   }
+
+  const useDetail = Boolean(detail && detailRadius > 0);
+  const near = { centre: { value: new THREE.Vector3(1e9, 0, 1e9) }, radius: { value: 0 } };
+  const depthMaterial = useDetail ? hideInsideNear(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), near) : null;
+  if (useDetail) for (const def of Object.values(kinds)) for (const part of def.parts) if (!part.material.userData.nearHide) { hideInsideNear(part.material, near); part.material.userData.nearHide = true; }
 
   const group = new THREE.Group();
   group.name = 'trees';
@@ -134,6 +170,7 @@ export function createVegetation(field, density = 1, { legs = [], kinds = standI
   const colour = new THREE.Color();
   const chunks = [];
   let count = 0;
+  const sizeOf = (def, t) => def.scale[0] + (def.scale[1] - def.scale[0]) * t.scale;
   for (const { kind, list } of spots.values()) {
     const def = kinds[kind];
     if (!def) continue;
@@ -144,12 +181,13 @@ export function createVegetation(field, density = 1, { legs = [], kinds = standI
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
       list.forEach((t, i) => {
         rotation.setFromAxisAngle(up, t.turn);
-        const s = def.scale[0] + (def.scale[1] - def.scale[0]) * t.scale;
+        const s = sizeOf(def, t);
         matrix.compose(place.set(t.x, t.y, t.z), rotation, size.set(s, s * (0.9 + t.tint * 0.3), s));
         mesh.setMatrixAt(i, matrix);
         if (part.tinted !== false) mesh.setColorAt(i, colour.copy(tints[0]).lerp(tints[1], t.tint));
       });
       mesh.castShadow = true;
+      if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
       mesh.computeBoundingSphere();
       centre.copy(mesh.boundingSphere.center);
       chunk.add(mesh);
@@ -159,11 +197,73 @@ export function createVegetation(field, density = 1, { legs = [], kinds = standI
     group.add(chunk);
     count += list.length;
   }
-  group.userData = { count, kinds, chunks, drawDistance };
-  /** Hides chunks beyond the draw distance. */
+
+  // The near set: one instanced mesh per detailed variant and part, refilled as the camera moves.
+  const nearSets = [];
+  if (useDetail) {
+    for (const [kind, def] of Object.entries(detail)) {
+      if (!kinds[kind]) continue;
+      const tints = (def.tints ?? ['#ffffff', '#ffffff']).map((hex) => new THREE.Color(hex));
+      def.variants.forEach((parts) => {
+        const meshes = parts.map((part) => {
+          const mesh = new THREE.InstancedMesh(part.geometry, part.material, 2000);
+          mesh.count = 0;
+          mesh.frustumCulled = false;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData.tinted = part.tinted !== false;
+          group.add(mesh);
+          return mesh;
+        });
+        nearSets.push({ kind, meshes, tints, used: 0 });
+      });
+    }
+  }
+  const variantsOf = {};
+  for (const set of nearSets) (variantsOf[set.kind] ??= []).push(set);
+  const lastCentre = new THREE.Vector3(1e9, 0, 1e9);
+  const refreshNear = (at) => {
+    for (const set of nearSets) set.used = 0;
+    const r = detailRadius;
+    const c0 = Math.floor((at.x - r) / NEAR_CELL), c1 = Math.floor((at.x + r) / NEAR_CELL);
+    const r0 = Math.floor((at.z - r) / NEAR_CELL), r1 = Math.floor((at.z + r) / NEAR_CELL);
+    for (let cx = c0; cx <= c1; cx += 1) {
+      for (let cz = r0; cz <= r1; cz += 1) {
+        for (const t of cells.get(`${cx}:${cz}`) ?? []) {
+          if (Math.hypot(t.x - at.x, t.z - at.z) >= r) continue;
+          const options = variantsOf[t.kind];
+          if (!options) continue;
+          const set = options[Math.floor(t.tint * 997) % options.length];
+          if (set.used >= 2000) continue;
+          const h = STAND_IN_HEIGHT[t.kind] * sizeOf(kinds[t.kind], t) * (0.9 + t.tint * 0.3);
+          rotation.setFromAxisAngle(up, t.turn);
+          matrix.compose(place.set(t.x, t.y, t.z), rotation, size.set(h, h, h));
+          for (const mesh of set.meshes) {
+            mesh.setMatrixAt(set.used, matrix);
+            if (mesh.userData.tinted) mesh.setColorAt(set.used, colour.copy(set.tints[0]).lerp(set.tints[1], (t.scale * 7.3) % 1));
+          }
+          set.used += 1;
+        }
+      }
+    }
+    for (const set of nearSets) {
+      for (const mesh of set.meshes) {
+        mesh.count = set.used;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    near.centre.value.copy(at);
+    near.radius.value = r;
+    lastCentre.copy(at);
+  };
+
+  group.userData = { count, kinds, chunks, drawDistance, nearSets, depthMaterial };
+  /** Hides chunks beyond the draw distance and keeps the detailed trees around the camera. */
   group.userData.update = (camera) => {
     const far = group.userData.drawDistance + CHUNK * 0.7;
     for (const chunk of chunks) chunk.visible = chunk.userData.centre.distanceTo(camera.position) < far;
+    if (nearSets.length && Math.hypot(camera.position.x - lastCentre.x, camera.position.z - lastCentre.z) > 25) refreshNear(camera.position);
   };
   return group;
 }
@@ -179,6 +279,9 @@ export function disposeVegetation(group) {
       materials.add(mesh.material);
     }
   }
+  // The detailed models are loaded once and shared between plantings: only their instance buffers go.
+  for (const set of group.userData.nearSets ?? []) for (const mesh of set.meshes) mesh.dispose();
+  group.userData.depthMaterial?.dispose();
   const owned = Object.values(group.userData.kinds ?? {}).some((k) => k.owned);
   if (owned) {
     for (const g of geometries) g.dispose();

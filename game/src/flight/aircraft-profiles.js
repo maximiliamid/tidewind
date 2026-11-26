@@ -28,7 +28,7 @@ export const AIRCRAFT = Object.freeze({
     voice: 'jet',
     // Further back and higher for a 16.7 m airframe, looking further ahead at jet speeds; the field of view widens
     // between 90 and 220 m/s (175 to 430 kt) to carry the sense of speed without moving the camera.
-    camera: Object.freeze({ distance: 29, speedFrom: 70, speedSpan: 140, distancePerMs: 0.04, height: 7.5, lean: 8, ahead: 60, aheadPerMs: 0.35, aheadMax: 200, approachDistance: 5, approachAhead: 70, fovFrom: 90, fovTo: 220 }),
+    camera: Object.freeze({ distance: 21, speedFrom: 70, speedSpan: 140, distancePerMs: 0.04, height: 6, lean: 7, ahead: 60, aheadPerMs: 0.35, aheadMax: 200, approachDistance: 5, approachAhead: 70, fovFrom: 90, fovTo: 220 }),
     gauge: Object.freeze({ min: 100, max: 700, step: 100, flap: [110, 230], normal: [140, 520], caution: [520, 650], never: 650 }),
     stallKnots: { clean: 128, flaps: 112 },
     tutorial: Object.freeze({ rotateKnots: 145, climbKnots: 200, cruisePercent: 55, approachKnots: 155 }),
