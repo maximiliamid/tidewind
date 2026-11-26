@@ -1,0 +1,8 @@
+# Hand-in output written by `MAKEFUN_OUTPUT_DIR=out node main.ts`
+out/
+out-*/
+# Transcript bundles and other local artefacts
+*.tar.gz
+node_modules/
+.DS_Store
+Thumbs.db
