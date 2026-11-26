@@ -42,6 +42,35 @@ const KEY_LIST = [
   ['Enter', 'Retry from the last gate after a crash'],
 ];
 
+/** Turns CREDITS.txt into nodes: "== Group" lines become headings, unindented lines entries, indented lines details. */
+function creditNodes(text) {
+  const nodes = [];
+  const lines = text.split('\n').map((line) => line.replace(/\r$/, ''));
+  nodes.push(el('p', { class: 'note' }, lines[1] ?? ''));
+  let detail = null;
+  for (const line of lines.slice(2)) {
+    const text = line.trim();
+    if (!text) {
+      detail = null;
+      continue;
+    }
+    if (line.startsWith('== ')) {
+      nodes.push(el('h3', { class: 'credits-group' }, line.slice(3)));
+      detail = null;
+    } else if (!/^\s/.test(line)) {
+      nodes.push(el('p', { class: 'credits-entry' }, text));
+      detail = null;
+    } else if (detail && !/^[A-Z][A-Za-z ]+:/.test(text)) {
+      // A wrapped continuation of the detail above it.
+      detail.textContent += ` ${text}`;
+    } else {
+      detail = el('p', { class: 'credits-line' }, text);
+      nodes.push(detail);
+    }
+  }
+  return nodes;
+}
+
 export function createScreens(root, actions) {
   let release = null;
   let current = null;
@@ -105,17 +134,20 @@ export function createScreens(root, actions) {
     showError(message) {
       dialog('error', 'Tidewind could not start', el('p', { class: 'lede' }, message), el('p', { class: 'note' }, 'Turn on hardware acceleration in your browser settings, then reload the page.'));
     },
-    /** The mission list over the live island. `best` maps mission id to the stored best result. */
-    showTitle(missions, best, notice) {
+    /**
+     * The mission list over the live island, for the selected aircraft. `best` maps a result key (from
+     * `resultKey(mission)`) to the stored best result; `aircraft` is { label, spec } of the aircraft flown.
+     */
+    showTitle(missions, best, notice, aircraft, resultKey) {
       const list = el(
         'ul',
         { class: 'mission-list' },
         missions.map((mission) => {
-          const record = best[mission.id];
+          const record = best[resultKey(mission)];
           const bestLine = record
             ? el('p', { class: 'mission-best' }, `Best: ${formatClock(record.time)}, ${record.medal}, ${record.grade.toLowerCase()} landing, ${record.score} points`)
             : el('p', { class: 'mission-best mission-best--empty' }, 'No landing logged yet. Your best run will show here.');
-          const fuel = `Fuel loaded: ${Math.round((mission.fuelLitres / 120) * 100)} % of the tank.`;
+          const fuel = `Fuel loaded: ${Math.round((mission.fuelLitres / aircraft.spec.fuelCapacityLitres) * 100)} % of the tank.`;
           const detail = mission.kind === 'tutorial' ? 'Ten steps, from opening the throttle to braking on the runway.' : mission.kind === 'drops' ? `Two crates, dropped with B. Gold par ${formatClock(mission.par.gold)}. ${fuel}` : `Gold par ${formatClock(mission.par.gold)}. ${fuel}`;
           return el('li', { class: 'mission' }, el('h2', {}, mission.title), button('Take off', () => actions.startMission(mission.id), { primary: mission.kind !== 'tutorial' }), el('p', {}, mission.summary), el('p', { class: 'note' }, detail), bestLine);
         }),
@@ -123,8 +155,8 @@ export function createScreens(root, actions) {
       const column = el(
         'div',
         { class: 'title-column panel' },
-        el('header', {}, el('p', { class: 'wordmark', 'aria-hidden': 'true' }, 'TIDEWIND'), el('p', { class: 'wordmark-sub' }, 'Fly the Skerry TW-7 around Calder Isle. Thread the gates, watch your fuel and damage, and land it gently on runway 09.')),
-        el('nav', { 'aria-label': 'Missions' }, list, el('div', { class: 'button-row' }, button('Settings', () => actions.openSettings('title')), button('Controls', () => actions.openControls('title')))),
+        el('header', {}, el('p', { class: 'wordmark', 'aria-hidden': 'true' }, 'TIDEWIND'), el('p', { class: 'wordmark-sub' }, `Fly the ${aircraft.label} around Calder Isle. Thread the gates, watch your fuel and damage, and land it gently at Calder Field.`)),
+        el('nav', { 'aria-label': 'Missions' }, list, el('div', { class: 'button-row' }, button('Settings', () => actions.openSettings('title')), button('Controls', () => actions.openControls('title')), button('Credits', () => actions.openCredits('title')))),
         el('footer', {}, el('p', { class: 'note' }, notice ?? 'Keyboard and mouse. Best runs are saved in this browser only.')),
       );
       show('title', el('div', { class: 'screen screen--title' }, column), column);
@@ -169,7 +201,8 @@ export function createScreens(root, actions) {
         ),
       );
     },
-    showSettings(settings, onChange, onClose) {
+    /** `aircraft` lists the flyable aircraft: [{ id, label, blurb }]; the choice applies from the next take-off. */
+    showSettings(settings, onChange, onClose, aircraft = []) {
       const presetChoices = el(
         'div',
         { class: 'choice-row' },
@@ -186,7 +219,16 @@ export function createScreens(root, actions) {
         el(
           'form',
           { class: 'settings-form', onsubmit: (event) => event.preventDefault() },
-          el('fieldset', {}, el('legend', {}, 'Graphics quality'), presetChoices, el('p', { class: 'note' }, 'Lower settings reduce shadows, draw distance and resolution for a steadier frame rate.')),
+          aircraft.length > 1
+            ? el(
+                'fieldset',
+                {},
+                el('legend', {}, 'Aircraft'),
+                el('div', { class: 'choice-column' }, aircraft.map((a) => el('label', {}, el('input', { type: 'radio', name: 'aircraft', value: a.id, checked: settings.aircraft === a.id, onchange: () => onChange({ aircraft: a.id }) }), el('span', {}, a.label, el('small', {}, a.blurb))))),
+                el('p', { class: 'note' }, 'Applies from the next take-off. Each aircraft keeps its own best results.'),
+              )
+            : null,
+          el('fieldset', {}, el('legend', {}, 'Graphics quality'), presetChoices, el('p', { class: 'note' }, 'Lower settings reduce shadows, reflections, draw distance and resolution for a steadier frame rate.')),
           toggle('assist', 'Flight assist', 'Holds your flight path when the stick is centred and softens stalls.'),
           toggle('invertPitch', 'Invert pitch', 'Swaps W and S, and mouse up and down.'),
           toggle('reduceMotion', 'Reduce motion', 'Stops camera shake and the slow camera drift on menus.'),
@@ -197,8 +239,23 @@ export function createScreens(root, actions) {
         el('div', { class: 'button-row' }, button('Done', onClose, { primary: true })),
       );
     },
-    showControls(onClose) {
-      dialog('controls', 'Controls', el('dl', { class: 'keys' }, KEY_LIST.flatMap(([keys, what]) => [el('dt', {}, keys), el('dd', {}, what)])), el('div', { class: 'button-row' }, button('Done', onClose, { primary: true })));
+    /** The asset and code credits, read from assets/CREDITS.txt (the same list as the README's). */
+    showCredits(onClose) {
+      const body = el('div', { class: 'credits', tabindex: '0', role: 'region', 'aria-label': 'Credits and licences' }, el('p', { class: 'note', role: 'status' }, 'Loading the credits'));
+      dialog('credits', 'Credits and licences', body, el('div', { class: 'button-row' }, button('Done', onClose, { primary: true })));
+      fetch('./assets/CREDITS.txt')
+        .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
+        .then((text) => {
+          if (current === 'credits') body.replaceChildren(...creditNodes(text));
+        })
+        .catch(() => {
+          if (current === 'credits') body.replaceChildren(el('p', { class: 'note', role: 'alert' }, 'The credits file could not be loaded. The same list is in the README and in game/assets/CREDITS.txt.'));
+        });
+    },
+    /** `afterburner`: a jet is flyable, so the throttle line also says how its afterburner lights. */
+    showControls(onClose, { afterburner = false } = {}) {
+      const rows = KEY_LIST.map(([keys, what]) => (afterburner && keys === 'R or Shift / F' ? [keys, `${what} (MiG-23: past 93 % the afterburner lights)`] : [keys, what]));
+      dialog('controls', 'Controls', el('dl', { class: 'keys' }, rows.flatMap(([keys, what]) => [el('dt', {}, keys), el('dd', {}, what)])), el('div', { class: 'button-row' }, button('Done', onClose, { primary: true })));
     },
   };
 }

@@ -13,6 +13,7 @@ export function createAircraftSystems(fuelLitres) {
   return {
     throttle: 0,
     rpm: IDLE_RPM,
+    reheat: 0,
     engineRunning: true,
     engineStopReason: '',
     fuelLitres,
@@ -39,6 +40,27 @@ export function addDamage(systems, track, amount, cause) {
   if (amount > 0.005) systems.lastDamageCause = cause;
 }
 
+/**
+ * A turbojet: the spool follows the throttle slowly, thrust is nearly constant with airspeed at these speeds,
+ * and the last few percent of throttle light the afterburner, which multiplies the fuel burn.
+ */
+function stepJet(systems, body, spec, running, dt) {
+  const dry = Math.min(systems.throttle / spec.reheatFrom, 1);
+  const target = running ? IDLE_RPM + (1 - IDLE_RPM) * dry : clamp(body.airspeed / 160, 0, 0.3);
+  systems.rpm = damp(systems.rpm, target, running ? spec.spoolRate * (systems.rpm > target ? 1.5 : 1) : 0.5, dt);
+  const power = running ? clamp((systems.rpm - IDLE_RPM) / (1 - IDLE_RPM), 0, 1) : 0;
+  const wantsReheat = running && systems.throttle > spec.reheatFrom && power > 0.9;
+  systems.reheat = damp(systems.reheat, wantsReheat ? 1 : 0, wantsReheat ? 2.2 : 4, dt);
+  const dryThrust = spec.dryThrustN * (spec.idleThrustFraction + (1 - spec.idleThrustFraction) * Math.pow(power, 1.4));
+  const reheatThrust = (spec.reheatThrustN - spec.dryThrustN) * systems.reheat;
+  systems.thrustN = running ? (dryThrust + reheatThrust) * (1 - 0.5 * systems.engineDamage) : 0;
+  systems.propWash = 0;
+  if (running) {
+    const burn = spec.fuelIdleLps + (spec.fuelDryLps - spec.fuelIdleLps) * Math.pow(power, 1.3) + (spec.fuelReheatLps - spec.fuelDryLps) * systems.reheat;
+    systems.fuelLitres = Math.max(0, systems.fuelLitres - burn * dt);
+  }
+}
+
 /** Steps the engine, fuel burn and stress damage by `dt`. */
 export function stepSystems(systems, controls, body, spec, dt) {
   systems.throttle = controls.throttle;
@@ -47,6 +69,11 @@ export function stepSystems(systems, controls, body, spec, dt) {
     systems.engineStopReason = 'Out of fuel';
   }
   const running = systems.engineRunning;
+  if (spec.engine === 'jet') {
+    stepJet(systems, body, spec, running, dt);
+    stepStress(systems, body, spec, dt);
+    return;
+  }
   const target = running ? IDLE_RPM + (1 - IDLE_RPM) * systems.throttle : clamp(body.airspeed / 75, 0, 0.32);
   systems.rpm = damp(systems.rpm, target, running ? 2.4 : 0.9, dt);
   const power = running ? clamp((systems.rpm - IDLE_RPM) / (1 - IDLE_RPM), 0, 1) : 0;
@@ -55,7 +82,11 @@ export function stepSystems(systems, controls, body, spec, dt) {
   systems.thrustN = running ? spec.maxThrustN * thrustShare * speedFade * (1 - 0.5 * systems.engineDamage) : 0;
   systems.propWash = running ? 0.45 * power : 0;
   if (running) systems.fuelLitres = Math.max(0, systems.fuelLitres - (FUEL_IDLE_LPS + (FUEL_FULL_LPS - FUEL_IDLE_LPS) * Math.pow(power, 1.3)) * dt);
+  stepStress(systems, body, spec, dt);
+}
 
+/** Airframe damage from over-G, negative G and overspeed. */
+function stepStress(systems, body, spec, dt) {
   const overG = body.loadFactor - spec.gLimit;
   if (overG > 0) addDamage(systems, 'airframe', overG * 0.16 * dt, `Over-stressed at ${body.loadFactor.toFixed(1)} G`);
   const underG = -1.8 - body.loadFactor;

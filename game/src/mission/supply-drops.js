@@ -24,9 +24,9 @@ function createMark(drop, field) {
   ring.position.y = 0.4;
   const inner = new THREE.Mesh(new THREE.RingGeometry(3, 4.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f2efe6', side: THREE.DoubleSide }));
   inner.position.y = 0.45;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 14, 6), new THREE.MeshLambertMaterial({ color: '#f2efe6' }));
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 14, 6), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#f2efe6' }));
   pole.position.y = 7;
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshLambertMaterial({ color: '#ff7a2e', side: THREE.DoubleSide }));
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#ff7a2e', side: THREE.DoubleSide }));
   flag.position.set(1.6, 12.8, 0);
   group.add(ring, inner, pole, flag);
   group.position.set(drop.x, ground.height, drop.z);
@@ -35,11 +35,11 @@ function createMark(drop, field) {
 
 function createCrateMesh() {
   const group = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.3), new THREE.MeshLambertMaterial({ color: '#9a7350', flatShading: true }));
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.34), new THREE.MeshLambertMaterial({ color: '#2f3438' }));
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.3), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#9a7350', flatShading: true }));
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.34), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#2f3438' }));
   const canopy = new THREE.Mesh(
     new THREE.SphereGeometry(2.7, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: '#f2efe6', side: THREE.DoubleSide, flatShading: true }),
+    new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#f2efe6', side: THREE.DoubleSide, flatShading: true }),
   );
   canopy.scale.set(1, 0.55, 1);
   canopy.position.y = 6.5;

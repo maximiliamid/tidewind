@@ -377,19 +377,21 @@ export function createHud(canvas) {
       drawWindAndFps(view);
       const knots = body.airspeed * MS_TO_KNOTS;
       const stallKnots = view.stallKnots;
+      // The jet's tape spans about twice the knots per pixel, so its faster changes stay readable.
+      const fast = view.gauge.max > 300;
       drawTape(width * 0.17, height * 0.44, knots, {
         title: 'SPD',
         unit: 'KT',
         side: 'left',
-        tick: 5,
-        label: 10,
+        tick: fast ? 10 : 5,
+        label: fast ? 20 : 10,
         min: 0,
-        pxPerUnit: 3.3 * scale,
+        pxPerUnit: (fast ? 1.75 : 3.3) * scale,
         format: (v) => String(v),
         alert: view.warnings.includes('STALL') || view.warnings.includes('OVERSPEED'),
         bands: [
           { from: 0, to: stallKnots, colour: COLOURS.red },
-          { from: 160, to: 400, colour: COLOURS.red },
+          { from: view.gauge.never, to: view.gauge.never + 400, colour: COLOURS.red },
         ],
       });
       const feet = body.position.y * M_TO_FEET;

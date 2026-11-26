@@ -62,14 +62,14 @@ export function createAirfield(world, maxAnisotropy) {
   group.name = 'Calder Field';
   const runway = new THREE.Mesh(
     new THREE.PlaneGeometry(f.length, f.width).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ map: paintRunwayTexture(maxAnisotropy) }),
+    new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, map: paintRunwayTexture(maxAnisotropy) }),
   );
   runway.position.set(f.centerX, f.elevation + 0.05, f.centerZ);
   runway.receiveShadow = true;
   group.add(runway);
 
   // Apron and taxiway on the north side, where the hangar stands.
-  const apronMaterial = new THREE.MeshLambertMaterial({ color: '#5d6063' });
+  const apronMaterial = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#5d6063' });
   const taxiway = new THREE.Mesh(new THREE.PlaneGeometry(14, 70).rotateX(-Math.PI / 2), apronMaterial);
   taxiway.position.set(f.centerX - 140, f.elevation + 0.04, f.centerZ - 50);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(90, 50).rotateX(-Math.PI / 2), apronMaterial);
@@ -78,12 +78,12 @@ export function createAirfield(world, maxAnisotropy) {
   group.add(taxiway, apron);
 
   const hangar = new THREE.Group();
-  const shed = new THREE.Mesh(new THREE.BoxGeometry(34, 9, 22), new THREE.MeshLambertMaterial({ color: '#c7c2b6', flatShading: true }));
+  const shed = new THREE.Mesh(new THREE.BoxGeometry(34, 9, 22), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#c7c2b6', flatShading: true }));
   shed.position.y = 4.5;
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 34, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7d4a3a', flatShading: true }));
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 34, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#7d4a3a', flatShading: true }));
   roof.position.y = 9;
   roof.scale.set(1, 0.42, 1);
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(22, 7.5), new THREE.MeshLambertMaterial({ color: '#3b4148' }));
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(22, 7.5), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#3b4148' }));
   door.position.set(0, 3.8, 11.05);
   hangar.add(shed, roof, door);
   hangar.position.set(f.centerX - 140, f.elevation, f.centerZ - 145);
@@ -118,9 +118,9 @@ export function createAirfield(world, maxAnisotropy) {
 
   // Windsock: a pole and an orange cone that swings to the wind and droops when it is light.
   const sock = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), new THREE.MeshLambertMaterial({ color: '#d9d6ce' }));
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#d9d6ce' }));
   pole.position.y = 3;
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 3.6, 10, 1, true).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#ff7a2e', side: THREE.DoubleSide }));
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 3.6, 10, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#ff7a2e', side: THREE.DoubleSide }));
   cone.position.set(0, 0, 1.8);
   const swivel = new THREE.Group();
   swivel.rotation.order = 'YXZ';

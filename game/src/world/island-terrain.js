@@ -4,10 +4,11 @@
 
 import { clamp, lerp, smoothstep } from '../core/math-utils.js';
 import { fractalNoise, ridgedNoise } from '../core/seeded-noise.js';
-import { BAYS, CALDER_FIELD, LANDMASSES, RIDGES, SEA_LEVEL, VALLEYS, WORLD_SEED } from './island-layout.js';
+import { BAYS, CALDER_FIELD, HERON_ARCH, LANDMASSES, RIDGES, SEA_LEVEL, VALLEYS, WORLD_SEED } from './island-layout.js';
 
 export const TERRAIN_SIZE = 6400;
-export const TERRAIN_CELLS = 256;
+/** 12.5 m cells: fine enough for crisp ridgelines and coves; the grid builds in about a fifth of a second. */
+export const TERRAIN_CELLS = 512;
 export const TERRAIN_CELL = TERRAIN_SIZE / TERRAIN_CELLS;
 const HALF = TERRAIN_SIZE / 2;
 const ROW = TERRAIN_CELLS + 1;
@@ -34,8 +35,14 @@ const ridgeProfile = (t) => (t >= 1 ? 0 : Math.pow(1 - t, 1.7) * (1 - 0.25 * t *
 
 /** How far inside land a point is (> 0) or out to sea (< 0), and how high that land's plains rise. */
 function landPotential(x, z) {
-  const wx = x + 330 * fractalNoise(x * 0.0007, z * 0.0007, WORLD_SEED, 4);
-  const wz = z + 330 * fractalNoise(x * 0.0007 + 9.1, z * 0.0007 - 4.7, WORLD_SEED + 5, 4);
+  // Two warps: the broad one shapes the island, the finer one cuts coves and pushes out headlands. The finer one
+  // fades out around Calder Field, so the runway, its approaches and the southern plain keep their shape, and
+  // around Heron Arch, so Heron Rock stays clear of the arch and its gate stays over open water.
+  const nearField = smoothstep(900, 1600, Math.hypot((x - CALDER_FIELD.centerX) * 0.55, z - CALDER_FIELD.centerZ));
+  const nearArch = smoothstep(380, 900, Math.hypot(x - HERON_ARCH.x, z - HERON_ARCH.z));
+  const cove = 150 * nearField * nearArch;
+  const wx = x + 330 * fractalNoise(x * 0.0007, z * 0.0007, WORLD_SEED, 4) + cove * fractalNoise(x * 0.0026, z * 0.0026, WORLD_SEED + 3, 3);
+  const wz = z + 330 * fractalNoise(x * 0.0007 + 9.1, z * 0.0007 - 4.7, WORLD_SEED + 5, 4) + cove * fractalNoise(x * 0.0026 - 3.3, z * 0.0026 + 6.1, WORLD_SEED + 8, 3);
   let potential = -1;
   let lift = 0;
   for (const mass of LANDMASSES) {

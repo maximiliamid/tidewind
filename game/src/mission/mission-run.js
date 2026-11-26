@@ -6,10 +6,11 @@ import { isOnRunway } from '../world/island-terrain.js';
 import { gateCrossing } from './gate-course.js';
 import { judgeTouchdown } from './touchdown-judge.js';
 
-export function createMissionRun(mission, frames) {
+export function createMissionRun(mission, frames, touchdownSink) {
   return {
     mission,
     frames,
+    touchdownSink,
     phase: 'ready',
     nextGate: 0,
     elapsed: 0,
@@ -89,7 +90,7 @@ export function updateMissionRun(run, body, from, dt, events) {
     if (run.airborneFor > 1.5) {
       const facts = touchdownFacts(body);
       facts.noseFirst = run.noseFirst === true;
-      const verdict = judgeTouchdown(facts);
+  const verdict = judgeTouchdown(facts, run.touchdownSink);
       run.lastTouchdown = { facts, verdict };
       events.push({ kind: 'touchdown', facts, verdict });
       if (run.phase === 'landing' && isOnAirfield(body.position.x, body.position.z)) {

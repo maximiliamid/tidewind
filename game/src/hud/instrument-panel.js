@@ -46,10 +46,14 @@ function caption(g, text, x, y, size) {
   g.fillText(text, x, y);
 }
 
-/** Airspeed indicator: 30-180 kt over 300 degrees, with flap, normal, caution arcs and the never-exceed line. */
-function drawAirspeed(g, x, y, r, knots, s) {
+/**
+ * Airspeed indicator over 300 degrees with flap, normal and caution arcs and the never-exceed line. `gauge` is
+ * the aircraft's range: { min, max, step, flap: [a, b], normal, caution, never } in knots.
+ */
+function drawAirspeed(g, x, y, r, knots, s, gauge) {
   face(g, x, y, r);
-  const angleFor = (kt) => (-150 + ((clamp(kt, 30, 185) - 30) / 150) * 300) * DEG;
+  const span = gauge.max - gauge.min;
+  const angleFor = (kt) => (-150 + ((clamp(kt, gauge.min, gauge.max + span / 30) - gauge.min) / span) * 300) * DEG;
   const arc = (from, to, colour, inset, width) => {
     g.strokeStyle = colour;
     g.lineWidth = width;
@@ -57,12 +61,12 @@ function drawAirspeed(g, x, y, r, knots, s) {
     g.arc(x, y, r - inset, angleFor(from) - Math.PI / 2, angleFor(to) - Math.PI / 2);
     g.stroke();
   };
-  arc(40, 85, COLOURS.chalk, r * 0.2, r * 0.05);
-  arc(50, 130, '#5fbf7a', r * 0.12, r * 0.07);
-  arc(130, 160, '#e8c15a', r * 0.12, r * 0.07);
+  arc(gauge.flap[0], gauge.flap[1], COLOURS.chalk, r * 0.2, r * 0.05);
+  arc(gauge.normal[0], gauge.normal[1], '#5fbf7a', r * 0.12, r * 0.07);
+  arc(gauge.caution[0], gauge.caution[1], '#e8c15a', r * 0.12, r * 0.07);
   g.strokeStyle = COLOURS.red;
   g.lineWidth = r * 0.04;
-  const red = angleFor(160) - Math.PI / 2;
+  const red = angleFor(gauge.never) - Math.PI / 2;
   g.beginPath();
   g.moveTo(x + Math.cos(red) * r * 0.7, y + Math.sin(red) * r * 0.7);
   g.lineTo(x + Math.cos(red) * r * 0.95, y + Math.sin(red) * r * 0.95);
@@ -71,7 +75,7 @@ function drawAirspeed(g, x, y, r, knots, s) {
   g.font = FONT.value(r * 0.17);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  for (let kt = 40; kt <= 180; kt += 20) {
+  for (let kt = Math.ceil(gauge.min / gauge.step) * gauge.step; kt <= gauge.max; kt += gauge.step) {
     const a = angleFor(kt) - Math.PI / 2;
     g.fillText(String(kt), x + Math.cos(a) * r * 0.58, y + Math.sin(a) * r * 0.58);
   }
@@ -266,7 +270,7 @@ export function drawInstrumentPanel(g, view, width, height, s) {
   g.fill();
   const cy = top + 14 * s + r;
   let cx = left + gap + r;
-  drawAirspeed(g, cx, cy, r, body.airspeed * MS_TO_KNOTS, s);
+  drawAirspeed(g, cx, cy, r, body.airspeed * MS_TO_KNOTS, s, view.gauge);
   cx += r * 2 + gap;
   drawAttitude(g, cx, cy, r, body.pitchDeg, body.bankDeg);
   cx += r * 2 + gap;
@@ -279,7 +283,9 @@ export function drawInstrumentPanel(g, view, width, height, s) {
   const mw = 26 * s;
   const fuel = systems.fuelLitres / spec.fuelCapacityLitres;
   const damage = Math.max(systems.airframeDamage, systems.engineDamage, systems.gearDamage);
-  meter(g, mx, my, mw, mh, controls.throttle, 'THR', `${Math.round(controls.throttle * 100)}`, COLOURS.chalk, s);
+  // While the afterburner is lit the throttle meter turns signal orange and reads AB instead of a percentage.
+  const reheat = (systems.reheat ?? 0) > 0.3;
+  meter(g, mx, my, mw, mh, controls.throttle, 'THR', reheat ? 'AB' : `${Math.round(controls.throttle * 100)}`, reheat ? COLOURS.orange : COLOURS.chalk, s);
   meter(g, mx + mw + 14 * s, my, mw, mh, fuel, 'FUEL', `${Math.round(fuel * 100)}%`, fuel < 0.12 ? COLOURS.red : COLOURS.seaGlass, s);
   meter(g, mx + (mw + 14 * s) * 2, my, mw, mh, damage, 'DMG', `${Math.round(damage * 100)}%`, damage > 0.5 ? COLOURS.red : COLOURS.haze, s);
   const flapsLabel = ['UP', 'HALF', 'FULL'][controls.flapNotch];

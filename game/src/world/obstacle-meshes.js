@@ -6,9 +6,9 @@ import { createRandom } from '../core/seeded-noise.js';
 import { HERON_ARCH, LIGHTHOUSE, SEA_STACKS } from './island-layout.js';
 import { ROTOR_SPEED, archFrame } from './obstacle-colliders.js';
 
-const rockMaterial = new THREE.MeshLambertMaterial({ color: '#8a7f72', flatShading: true });
-const grassCapMaterial = new THREE.MeshLambertMaterial({ color: '#7a9a50', flatShading: true });
-const turbineMaterial = new THREE.MeshLambertMaterial({ color: '#eeeae2', flatShading: true });
+const rockMaterial = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#8a7f72', flatShading: true });
+const grassCapMaterial = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#7a9a50', flatShading: true });
+const turbineMaterial = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#eeeae2', flatShading: true });
 
 /** Jitters a geometry's vertices with a seeded generator so rock reads as rock. */
 function roughen(geometry, amount, seed, keepBase = true) {
@@ -61,24 +61,24 @@ function createLighthouse(baseY) {
     const h = LIGHTHOUSE.height / bands;
     const r0 = LIGHTHOUSE.radius * (1 - (i / bands) * 0.32);
     const r1 = LIGHTHOUSE.radius * (1 - ((i + 1) / bands) * 0.32);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 12), new THREE.MeshLambertMaterial({ color: i % 2 === 0 ? '#f1ede4' : '#c8402f', flatShading: true }));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 12), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: i % 2 === 0 ? '#f1ede4' : '#c8402f', flatShading: true }));
     band.position.y = h * i + h / 2;
     group.add(band);
   }
-  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(LIGHTHOUSE.radius * 0.95, LIGHTHOUSE.radius * 0.95, 0.6, 12), new THREE.MeshLambertMaterial({ color: '#2f3438' }));
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(LIGHTHOUSE.radius * 0.95, LIGHTHOUSE.radius * 0.95, 0.6, 12), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#2f3438' }));
   gallery.position.y = LIGHTHOUSE.height + 0.3;
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(LIGHTHOUSE.radius * 0.55, LIGHTHOUSE.radius * 0.55, 2.6, 10), new THREE.MeshBasicMaterial({ color: '#ffe7a3' }));
   lantern.position.y = LIGHTHOUSE.height + 1.9;
-  const cupola = new THREE.Mesh(new THREE.ConeGeometry(LIGHTHOUSE.radius * 0.7, 1.8, 10), new THREE.MeshLambertMaterial({ color: '#2f3438', flatShading: true }));
+  const cupola = new THREE.Mesh(new THREE.ConeGeometry(LIGHTHOUSE.radius * 0.7, 1.8, 10), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#2f3438', flatShading: true }));
   cupola.position.y = LIGHTHOUSE.height + 4.1;
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(5, 70, 16, 1, true).rotateZ(Math.PI / 2).translate(35, 0, 0),
     new THREE.MeshBasicMaterial({ color: '#fff0c2', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, fog: true }),
   );
   beam.position.y = LIGHTHOUSE.height + 1.9;
-  const cottage = new THREE.Mesh(new THREE.BoxGeometry(9, 4.5, 6), new THREE.MeshLambertMaterial({ color: '#e8e2d6', flatShading: true }));
+  const cottage = new THREE.Mesh(new THREE.BoxGeometry(9, 4.5, 6), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#e8e2d6', flatShading: true }));
   cottage.position.set(9, 2.25, 4);
-  const cottageRoof = new THREE.Mesh(new THREE.ConeGeometry(6.4, 3, 4).rotateY(Math.PI / 4), new THREE.MeshLambertMaterial({ color: '#4a5560', flatShading: true }));
+  const cottageRoof = new THREE.Mesh(new THREE.ConeGeometry(6.4, 3, 4).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#4a5560', flatShading: true }));
   cottageRoof.scale.set(1.05, 1, 0.75);
   cottageRoof.position.set(9, 6, 4);
   group.add(gallery, lantern, cupola, beam, cottage, cottageRoof);

@@ -15,12 +15,14 @@ export const GRADES = Object.freeze([
  * centre line looking along the landing direction), distanceFromThreshold (m), onRunway, speedKnots.
  * Returns { grade, points, fpm, collapsed, notes }.
  */
-export function judgeTouchdown(facts) {
+export function judgeTouchdown(facts, sinkLimits) {
   const fpm = Math.round(facts.sinkRate * MS_TO_FPM);
-  if (facts.sinkRate > GRADES[GRADES.length - 1].maxSink) {
+  // Heavier aircraft are built for firmer arrivals: a profile may give its own four sink-rate limits (m/s).
+  const grades = sinkLimits ? GRADES.map((g, i) => ({ ...g, maxSink: sinkLimits[i] ?? g.maxSink })) : GRADES;
+  if (facts.sinkRate > grades[grades.length - 1].maxSink) {
     return { grade: 'Collapsed', points: 0, fpm, collapsed: true, notes: [`Sink rate ${fpm} fpm: the gear collapsed`] };
   }
-  let index = GRADES.findIndex((g) => facts.sinkRate <= g.maxSink);
+  let index = grades.findIndex((g) => facts.sinkRate <= g.maxSink);
   const notes = [`Sink rate ${fpm} fpm`];
   const bank = Math.abs(facts.bankDeg);
   notes.push(bank < 3 ? 'Wings level' : `Banked ${bank.toFixed(0)} degrees`);
@@ -34,8 +36,8 @@ export function judgeTouchdown(facts) {
     notes.push('Off the runway');
   }
   if (facts.noseFirst) notes.push('Nose wheel first');
-  if (bank > 6 || crab > 8 || !facts.onRunway || facts.noseFirst) index = Math.min(index + 1, GRADES.length - 1);
-  const grade = GRADES[index];
+  if (bank > 6 || crab > 8 || !facts.onRunway || facts.noseFirst) index = Math.min(index + 1, grades.length - 1);
+  const grade = grades[index];
   return { grade: grade.name, points: grade.points, fpm, collapsed: false, notes };
 }
 

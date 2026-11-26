@@ -5,6 +5,9 @@
 export const SKERRY_TW7 = Object.freeze({
   name: 'Skerry TW-7',
   registration: 'TW-7',
+  engine: 'prop',
+  /** Height of the centre of gravity above the ground when parked (gear offset + wheel radius - sag). */
+  restHeightM: 1.49,
   emptyMassKg: 790,
   crewMassKg: 95,
   fuelCapacityLitres: 120,
@@ -66,6 +69,98 @@ export const SKERRY_TW7 = Object.freeze({
     { id: 'tail', label: 'The tail', offset: [0, 0.2, 4.05], fatal: false },
     { id: 'fin', label: 'The fin', offset: [0, 1.55, 4.15], fatal: false },
     { id: 'belly', label: 'The belly', offset: [0, -0.8, 0.6], fatal: false },
+  ]),
+});
+
+/**
+ * The MiG-23 MLD, flown here without weapons and with its wings fixed at the 16 degree landing sweep. Mass,
+ * fuel, wing area, span and thrust follow the published figures (10.5 t empty, 5,750 L internal fuel,
+ * 37.35 m2, 13.97 m, 83.6 kN dry and about 122 kN with afterburner); the aerodynamic slopes, control rates and
+ * the assist's 6 G pull limit are tuned for a keyboard, not taken from a flight manual. Origin at the centre of
+ * gravity, forward -Z; the wheel and hull offsets match the 3D model scaled to its real 16.7 m length.
+ */
+export const MIG23_MLD = Object.freeze({
+  name: 'MiG-23 MLD',
+  registration: '23',
+  engine: 'jet',
+  restHeightM: 1.82,
+  emptyMassKg: 10550,
+  crewMassKg: 100,
+  fuelCapacityLitres: 5750,
+  fuelKgPerLitre: 0.79,
+
+  wingAreaM2: 37.35,
+  wingSpanM: 13.97,
+  inertia: Object.freeze({ pitch: 120000, yaw: 140000, roll: 30000 }),
+
+  dryThrustN: 83600,
+  reheatThrustN: 122000,
+  /** Throttle above this lights the afterburner. */
+  reheatFrom: 0.93,
+  idleThrustFraction: 0.05,
+  /** Engine spool response (1/s): a turbojet answers the throttle more slowly than a propeller. */
+  spoolRate: 0.85,
+  fuelIdleLps: 0.18,
+  fuelDryLps: 2.6,
+  fuelReheatLps: 7.4,
+
+  cl0: 0.04,
+  clAlpha: 3.9,
+  stallAlpha: 0.4,
+  negativeStallAlpha: 0.25,
+  flapLift: 0.42,
+  flapStallShift: -0.02,
+  flapDrag: 0.085,
+  flapTrimAlpha: -0.03,
+  /** Profile drag with the two wing pylons it carries; higher than a clean airframe, which keeps cruise speeds sane. */
+  cd0: 0.027,
+  inducedK: 0.085,
+  /** Extra drag as the airflow nears the speed of sound: full dry power tops out near 520 kt at sea level. */
+  waveDrag: 0.075,
+  /** Drag chute opened on touchdown with the throttle back (drag area, m2), released below releaseMs. */
+  dragChute: Object.freeze({ dragAreaM2: 20, releaseMs: 14 }),
+  /** Lift kept once the main wheels are down with the throttle back: the flaps unload the wing for braking. */
+  groundLiftShare: 0.4,
+  damageDrag: 0.03,
+  sideForceSlope: 0.75,
+  groundEffect: 0.12,
+
+  maxPitchRate: 0.42,
+  maxRollRate: 2.6,
+  maxYawRate: 0.22,
+  alphaStability: 2.6,
+  weathervane: 2.2,
+  dihedralEffect: 0.35,
+  trimAlpha: 0.07,
+  referenceDynamicPressure: 5000,
+  rateResponse: 5,
+
+  stallSpeedCleanMs: 66,
+  vneMs: 360,
+  gLimit: 7.5,
+  assistGLimit: 6,
+  /** Share of a bank's extra lift the flight-path assist adds: most of it, so a held bank turns nearly level. */
+  assistBankShare: 0.85,
+  noseSteerMax: 0.35,
+
+  gear: Object.freeze([
+    { id: 'nose', offset: [0, -1.6, -5.25], radius: 0.3, travel: 0.3, stiffness: 260000, damping: 32000, brakes: false, steers: true },
+    { id: 'left main', offset: [-1.33, -1.5, 0.55], radius: 0.42, travel: 0.32, stiffness: 560000, damping: 62000, brakes: true, steers: false },
+    { id: 'right main', offset: [1.33, -1.5, 0.55], radius: 0.42, travel: 0.32, stiffness: 560000, damping: 62000, brakes: true, steers: false },
+  ]),
+
+  hull: Object.freeze([
+    { id: 'nose', label: 'The nose', offset: [0, -0.1, -8.6], fatal: true },
+    { id: 'canopy', label: 'The canopy', offset: [0, 1.05, -4.2], fatal: true },
+    { id: 'left tip', label: 'The left wingtip', offset: [-6.95, 0.2, 1.1], fatal: false },
+    { id: 'right tip', label: 'The right wingtip', offset: [6.95, 0.2, 1.1], fatal: false },
+    { id: 'left wing', label: 'The left wing', offset: [-3.4, 0.25, 0.3], fatal: false },
+    { id: 'right wing', label: 'The right wing', offset: [3.4, 0.25, 0.3], fatal: false },
+    { id: 'left tailplane', label: 'The left tailplane', offset: [-3.5, -0.05, 6.1], fatal: false },
+    { id: 'right tailplane', label: 'The right tailplane', offset: [3.5, -0.05, 6.1], fatal: false },
+    { id: 'nozzle', label: 'The exhaust nozzle', offset: [0, -0.05, 7.6], fatal: false },
+    { id: 'fin', label: 'The fin', offset: [0, 2.85, 6.4], fatal: false },
+    { id: 'belly', label: 'The belly', offset: [0, -0.95, 0.4], fatal: false },
   ]),
 });
 

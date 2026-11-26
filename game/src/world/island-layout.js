@@ -24,6 +24,9 @@ export const LANDMASSES = Object.freeze([
   { name: 'Heron Rock', x: 2440, z: -260, rx: 190, rz: 150, lift: 0.8 },
   { name: 'Gull Skerry', x: 2050, z: 1450, rx: 150, rz: 110, lift: 0.5 },
   { name: 'Gull Skerry', x: -900, z: -2150, rx: 170, rz: 120, lift: 0.5 },
+  // Headlands that break up the west and north-west coasts, clear of every mission route.
+  { name: 'Gannet Head', x: -2470, z: -380, rx: 430, rz: 170, lift: 0.75 },
+  { name: 'Rook Point', x: -1420, z: -1560, rx: 320, rz: 190, lift: 0.9 },
 ]);
 
 /** Sea carved back into the land. */
@@ -31,6 +34,9 @@ export const BAYS = Object.freeze([
   { name: 'Calder Bay', x: 1550, z: 760, radius: 700 },
   { name: 'Calder Bay', x: 1950, z: 330, radius: 430 },
   { name: 'Selkie Cove', x: -1950, z: -1150, radius: 330 },
+  // Smaller coves on the south and east shores.
+  { name: 'Skerry Cove', x: -720, z: 1500, radius: 230 },
+  { name: 'Otter Cove', x: 1930, z: -930, radius: 250 },
 ]);
 
 /** Ridges: a segment with a crest height and half-width. The Calder Range runs across the north. */

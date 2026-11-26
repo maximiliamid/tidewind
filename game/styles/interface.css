@@ -101,12 +101,22 @@ a[href], button, summary, select, label[for], label:has(> input[type="checkbox"]
 .choice-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .choice-row label, .toggle { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; font-size: 15px; }
 .toggle small { display: block; color: var(--haze); font-size: 12.5px; }
+/* Aircraft choice: one option per line, its one-line description under the name. */
+.choice-column { display: flex; flex-direction: column; gap: var(--space-1); }
+.choice-column label { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; font-size: 15px; }
+.choice-column small { display: block; color: var(--haze); font-size: 12.5px; }
 input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-color: var(--orange); }
 input[type="range"] { width: 100%; accent-color: var(--orange); }
 
 .keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px var(--space-3); margin: 0; font-size: 14.5px; }
 .keys dt { font-weight: 700; color: var(--chalk); }
 .keys dd { margin: 0; color: var(--haze); }
+/* Credits: a scrolling region inside the dialog, keyboard focusable so it scrolls with the arrow keys. */
+.credits { max-height: min(56vh, 520px); overflow-y: auto; padding-right: var(--space-1); margin-bottom: var(--space-3); overflow-wrap: anywhere; }
+.credits:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.credits-group { font-family: var(--font-title); font-weight: 800; font-size: 20px; letter-spacing: 0.02em; color: var(--chalk); margin: var(--space-3) 0 var(--space-1); }
+.credits-entry { font-weight: 700; font-size: 14.5px; color: var(--chalk); margin: var(--space-2) 0 2px; }
+.credits-line { font-size: 13px; line-height: 1.5; color: var(--haze); margin: 0 0 2px var(--space-2); }
 
 .loading { font-size: 18px; align-self: center; margin: 0 auto; }
 

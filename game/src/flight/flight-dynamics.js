@@ -44,9 +44,12 @@ const worldRates = vec3();
 const delta = quaternion();
 const groundSample = {};
 
-/** A fresh aircraft body with its telemetry. */
-export function createFlightBody() {
+/** A fresh aircraft body with its telemetry. `spec` sets how high it sits on its wheels. */
+export function createFlightBody(spec) {
   return {
+    restHeight: spec?.restHeightM ?? 1.49,
+    /** Drag chute: 'stowed', 'open' or 'released' (jets that carry one). */
+    chute: 'stowed',
     position: vec3(),
     velocity: vec3(),
     orientation: quaternion(),
@@ -76,7 +79,7 @@ export function createFlightBody() {
 export function placeOnGround(body, x, z, headingDeg, world) {
   quatFromAxisAngle(body.orientation, 0, 1, 0, -headingDeg * DEG);
   world.groundAt(x, z, groundSample);
-  setVec(body.position, x, groundSample.height + 1.25 + 0.3 - 0.06, z);
+  setVec(body.position, x, groundSample.height + body.restHeight, z);
   setVec(body.velocity, 0, 0, 0);
   body.pitchRate = 0;
   body.yawRate = 0;
@@ -124,7 +127,15 @@ export function stepFlight(body, controls, systems, world, spec, dt) {
   const nearGround = 1 - smoothstep(0, spec.wingSpanM, body.heightAboveGround);
   const flaps = controls.flaps;
   const cl = liftCoefficient(alpha, flaps, spec) * (1 + spec.groundEffect * 0.5 * nearGround);
-  const cd = dragCoefficient(cl, alpha, flaps, systems.airframeDamage, spec, 1 - spec.groundEffect * nearGround);
+  const mach = airspeed / 340;
+  const cd = dragCoefficient(cl, alpha, flaps, systems.airframeDamage, spec, 1 - spec.groundEffect * nearGround) + (spec.waveDrag ? spec.waveDrag * smoothstep(0.74, 0.98, mach) : 0);
+  const rolling = body.gear.mainOnGround > 0 && controls.throttle < 0.3;
+  const liftShare = rolling && spec.groundLiftShare ? spec.groundLiftShare : 1;
+  if (spec.dragChute) {
+    if (body.chute === 'stowed' && rolling && airspeed > 35) body.chute = 'open';
+    // Released once slow, on a go-around (throttle up), or jettisoned if a bounce lifts the jet clear again.
+    else if (body.chute === 'open' && (body.groundSpeed < spec.dragChute.releaseMs || controls.throttle > 0.6 || (body.gear.wheelsOnGround === 0 && body.heightAboveGround > 3))) body.chute = 'released';
+  }
 
   setVec(aeroForce, 0, 0, 0);
   if (airspeed > 0.5) {
@@ -134,8 +145,9 @@ export function stepFlight(body, controls, systems, world, spec, dt) {
     normalize(liftDir);
     cross(sideDir, airDir, liftDir);
     const area = dynamicPressure * spec.wingAreaM2;
-    addScaled(aeroForce, liftDir, area * cl);
+    addScaled(aeroForce, liftDir, area * cl * liftShare);
     addScaled(aeroForce, airDir, -area * cd);
+    if (body.chute === 'open') addScaled(aeroForce, airDir, -dynamicPressure * spec.dragChute.dragAreaM2);
     addScaled(aeroForce, sideDir, -area * spec.sideForceSlope * beta);
   }
   addScaled(aeroForce, axes.forward, systems.thrustN);
@@ -161,7 +173,7 @@ export function stepFlight(body, controls, systems, world, spec, dt) {
     // Flight-path hold: trim to the angle of attack whose lift balances gravity along the current path, with
     // only part of the extra lift a bank needs, so a level turn still asks for back pressure.
     const climb = Math.asin(clamp(airVelocity.y / Math.max(airspeed, 1), -1, 1));
-    const bankShare = 1 + 0.55 * (1 / Math.max(Math.cos(bank), 0.35) - 1);
+    const bankShare = 1 + (spec.assistBankShare ?? 0.55) * (1 / Math.max(Math.cos(bank), 0.35) - 1);
     const neededCl = (mass * GRAVITY * Math.cos(climb) * bankShare) / (dynamicPressure * spec.wingAreaM2);
     const neededAlpha = (neededCl - spec.cl0 - spec.flapLift * flaps) / spec.clAlpha;
     const ceiling = spec.stallAlpha + spec.flapStallShift * flaps - 0.05;
@@ -171,7 +183,7 @@ export function stepFlight(body, controls, systems, world, spec, dt) {
   let pitchInput = controls.pitch;
   if (controls.assist && pitchInput > 0) {
     pitchInput *= 1 - 0.6 * stall;
-    const pullLimit = spec.gLimit - 0.5;
+    const pullLimit = spec.assistGLimit ?? spec.gLimit - 0.5;
     if (body.loadFactor > pullLimit - 0.6) pitchInput *= clamp(1 - (body.loadFactor - (pullLimit - 0.6)) / 0.6, 0, 1);
   }
   const wingDrop = stall * airAuthority * 1.2 * valueNoise(body.time * 0.9, 3.3, 77);
@@ -223,5 +235,5 @@ export function updateTelemetry(body, world) {
   body.verticalSpeed = body.velocity.y;
   world.groundAt(body.position.x, body.position.z, groundSample);
   body.groundHeight = Math.max(groundSample.height, 0);
-  body.heightAboveGround = body.position.y - body.groundHeight - 1.49;
+  body.heightAboveGround = body.position.y - body.groundHeight - body.restHeight;
 }

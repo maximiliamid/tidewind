@@ -17,6 +17,9 @@ const lookAt = new THREE.Vector3();
 const offset = new THREE.Vector3();
 const quaternion = new THREE.Quaternion();
 
+/** The Skerry's framing; aircraft profiles pass their own (flight/aircraft-profiles.js). Speeds in m/s, metres. */
+export const DEFAULT_FRAMING = Object.freeze({ distance: 16, speedFrom: 30, speedSpan: 40, distancePerMs: 0.08, height: 5, lean: 5, ahead: 28, aheadPerMs: 0.25, aheadMax: 80, approachDistance: 3, approachAhead: 45, fovFrom: 45, fovTo: 80 });
+
 export function createChaseCamera(camera) {
   const state = {
     mode: 'orbit',
@@ -55,10 +58,10 @@ export function createChaseCamera(camera) {
       if (centre) state.orbitCentre.copy(centre);
     },
     /** Places the camera directly behind the aircraft (no easing), for spawns and restarts. */
-    snapBehind(body, ground) {
+    snapBehind(body, ground, framing = DEFAULT_FRAMING) {
       state.mode = 'chase';
       poseFromBody(body);
-      state.position.set(body.position.x, body.position.y, body.position.z).addScaledVector(flat, -16).addScaledVector(WORLD_UP, 4.5);
+      state.position.set(body.position.x, body.position.y, body.position.z).addScaledVector(flat, -framing.distance).addScaledVector(WORLD_UP, framing.height * 0.9);
       state.position.y = Math.max(state.position.y, ground + 3);
       state.look.set(body.position.x, body.position.y + 1, body.position.z).addScaledVector(flat, 30);
       state.up.copy(WORLD_UP);
@@ -92,12 +95,15 @@ export function createChaseCamera(camera) {
       } else {
         const speed = poseFromBody(body);
         const approach = context.approach ?? 0;
+        const fr = context.framing ?? DEFAULT_FRAMING;
         // Lean into the turn: the camera slides toward the inside so the view opens up where the turn goes.
-        state.turnLean = damp(state.turnLean, clamp(body.yawRate * 9, -5, 5), 2.5, dt);
+        state.turnLean = damp(state.turnLean, clamp(body.yawRate * 9 * (fr.lean / 5), -fr.lean, fr.lean), 2.5, dt);
         side.crossVectors(flat, WORLD_UP).normalize();
         const far = context.distanceScale ?? 1;
-        const distance = (16 + clamp(speed - 30, 0, 40) * 0.08 + approach * 3) * far;
-        const height = (5 + approach * 2.5) * far - clamp(travel.y, -0.5, 0.5) * 6;
+        const distance = (fr.distance + clamp(speed - fr.speedFrom, 0, fr.speedSpan) * fr.distancePerMs + approach * fr.approachDistance) * far;
+        // `lift` (0..1) raises the camera over something trailing the aircraft, such as an open drag chute.
+        state.lift = damp(state.lift ?? 0, context.lift ?? 0, 1.5, dt);
+        const height = (fr.height + approach * fr.height * 0.5 + state.lift * fr.height * 0.25) * far - clamp(travel.y, -0.5, 0.5) * fr.height * 1.2;
         desired.set(body.position.x, body.position.y, body.position.z).addScaledVector(flat, -distance).addScaledVector(WORLD_UP, height).addScaledVector(side, state.turnLean);
         if (state.lookYaw !== 0 || state.lookPitch !== 0) {
           offset.copy(desired).sub(lookAt.set(body.position.x, body.position.y, body.position.z));
@@ -110,11 +116,11 @@ export function createChaseCamera(camera) {
         const stiffness = 5 + clamp(speed / 20, 0, 3);
         state.position.lerp(desired, 1 - Math.exp(-dt * stiffness));
         state.position.y = Math.max(state.position.y, context.groundAt(state.position.x, state.position.z) + 2.2);
-        const ahead = 28 + clamp(speed, 0, 80) * 0.25 + approach * 45;
+        const ahead = fr.ahead + clamp(speed, 0, fr.aheadMax) * fr.aheadPerMs + approach * fr.approachAhead;
         lookAt.set(body.position.x, body.position.y - 0.8, body.position.z).addScaledVector(travel, ahead);
         state.look.lerp(lookAt, 1 - Math.exp(-dt * 9));
         state.up.lerp(offset.copy(WORLD_UP).lerp(up, 0.26).normalize(), 1 - Math.exp(-dt * 4));
-        state.fov = damp(state.fov, 58 + 7 * smoothstep(45, 80, speed), 1.5, dt);
+        state.fov = damp(state.fov, 58 + 7 * smoothstep(fr.fovFrom, fr.fovTo, speed), 1.5, dt);
       }
       camera.position.copy(state.position);
       if (state.shake > 0 && !context.reduceMotion) {

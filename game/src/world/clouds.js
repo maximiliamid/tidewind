@@ -30,7 +30,7 @@ function cloudGeometry(random) {
 
 export function createClouds(count = 26) {
   const random = createRandom(WORLD_SEED + 909);
-  const material = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#b9c6d3', emissiveIntensity: 0.55, flatShading: true });
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, color: '#ffffff', emissive: '#b9c6d3', emissiveIntensity: 0.55, flatShading: true });
   const group = new THREE.Group();
   group.name = 'clouds';
   const drifting = [];

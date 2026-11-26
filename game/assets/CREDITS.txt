@@ -1,0 +1,54 @@
+Tidewind: credits and licences
+Every file the game uses is stored under game/ and loaded from there; the game makes no network request.
+
+== Code
+
+Tidewind
+  The game's code, interface and procedural models (airfield, sea stacks, Heron Arch, lighthouse, wind
+  turbines, stand-in trees, the Skerry TW-7) and its synthesized sounds.
+  Licence: MIT, see LICENSE in the repository.
+
+three.js r170
+  Source: npm three@0.170.0, integrity sha512-FQK+LEpYc0fBD+J8g6oSEyyNzjp+Q7Ks1C568WWaoMRLW+TkNNWmenWeGgJjV105Gd+p/2ql1ZcjYvNiPZBhuQ==
+  Files: vendor/three.module.min.js; vendor/three-addons/objects/Water.js, loaders/GLTFLoader.js,
+  loaders/RGBELoader.js, utils/BufferGeometryUtils.js, copied byte for byte from the same package.
+  Licence: MIT, see vendor/three-LICENSE.txt.
+  Changes: none to the files. At run time src/world/ocean-surface.js edits a copy of Water's shader text
+  (seabed tint and shoreline foam, a 2 % instead of 30 % reflection at normal incidence, the sun glint
+  added on its own).
+
+== Sky
+
+Kloppenheim 06 (Pure Sky), 2K HDR, by Greg Zaal and Jarod Guest
+  Source: https://polyhaven.com/a/kloppenheim_06_puresky
+  Licence: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+  File: assets/sky/kloppenheim_06_puresky_2k.hdr, unchanged.
+  Changes: turned about the vertical at run time (by about 114 degrees) so its sun, 4.7 degrees up,
+  lines up with the game's sun; its horizon colours, measured in 15 degree steps, colour the fog.
+
+== Ground
+
+Rocky Terrain 02 by Amal Kumar
+  Source: https://polyhaven.com/a/rocky_terrain_02
+  Licence: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+  Files: assets/terrain/rocky_terrain_02_diff_1k.jpg, _nor_gl_1k.jpg, _rough_1k.jpg, unchanged.
+
+Coast Sand 01 by Rob Tuytel
+  Source: https://polyhaven.com/a/coast_sand_01
+  Licence: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+  Files: assets/terrain/coast_sand_01_diff_1k.jpg, _nor_gl_1k.jpg, _rough_1k.jpg, unchanged.
+
+== Water
+
+waternormals.jpg from the three.js repository, tag r170, examples/textures
+  Source: https://github.com/mrdoob/three.js/blob/r170/examples/textures/waternormals.jpg
+  Licence: MIT, the three.js authors (vendor/three-LICENSE.txt).
+  File: assets/water/waternormals.jpg, unchanged (git blob 9dfe03ce483a02fff31c35421094c53a333097bc).
+
+== Fonts
+
+B612 Regular and Bold, by the B612 Project Authors
+  Licence: SIL Open Font License 1.1, vendor/fonts/B612-OFL.txt.
+
+Big Shoulders Stencil Display, weight 800
+  Licence: SIL Open Font License 1.1, with its copyright notice in vendor/fonts/BigShouldersStencil-OFL.txt.

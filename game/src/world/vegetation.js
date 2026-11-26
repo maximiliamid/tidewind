@@ -1,45 +1,60 @@
-// Low-poly woods: conifers on the hills and rounded broadleaf trees on the plain, grown in clumps where noise
-// says forest, kept off the runway, its approach paths, beaches, cliffs and the summits. Two instanced meshes,
-// so thousands of trees cost two draw calls.
+// The island's woods: conifers on the hills and broadleaf trees on the plain, grown in clumps where noise says
+// forest, kept off the runway and its approach lanes, the beaches, cliffs and summits, and clear of every
+// mission leg that runs low over land. Trees are instanced per 800 m chunk, so the camera's frustum skips the
+// chunks behind it and update() hides those beyond the preset's draw distance.
+//
+// A tree kind is a list of parts ({ geometry, material }); every part of a kind shares one set of instance
+// matrices. The built-in kinds are low-poly stand-ins; createVegetation takes glTF kinds in their place.
 
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom, fractalNoise } from '../core/seeded-noise.js';
 import { CALDER_FIELD, LIGHTHOUSE, WORLD_SEED } from './island-layout.js';
 import { sampleGround } from './island-terrain.js';
 
-/** Bakes a trunk and crown into one geometry with per-vertex colours (crown tinted later per instance). */
-function treeGeometry(kind) {
+const CHUNK = 800;
+
+/**
+ * Bakes a trunk and crown into one smooth-shaded geometry with per-vertex colours (the crown is tinted per
+ * instance): conifers as three stacked cones, broadleaf trees as a cluster of three rounded crowns.
+ */
+function standInGeometry(kind) {
   const parts = [];
-  const trunk = new THREE.CylinderGeometry(0.22, 0.34, 2.4, 5).translate(0, 1.2, 0);
-  parts.push([trunk, new THREE.Color('#6b5240')]);
+  parts.push([new THREE.CylinderGeometry(0.2, 0.32, 2.6, 6, 1, true).translate(0, 1.3, 0), new THREE.Color('#5f4a3a')]);
   if (kind === 'conifer') {
-    parts.push([new THREE.ConeGeometry(2.3, 4.6, 6).translate(0, 4.2, 0), new THREE.Color('#ffffff')]);
-    parts.push([new THREE.ConeGeometry(1.6, 3.6, 6).translate(0, 6.6, 0), new THREE.Color('#ffffff')]);
+    parts.push([new THREE.ConeGeometry(2.4, 3.8, 8, 1, true).translate(0, 3.6, 0), new THREE.Color('#ffffff')]);
+    parts.push([new THREE.ConeGeometry(1.9, 3.3, 8, 1, true).translate(0, 5.3, 0), new THREE.Color('#f2f2f2')]);
+    parts.push([new THREE.ConeGeometry(1.25, 2.8, 8, 1, true).translate(0, 6.9, 0), new THREE.Color('#e6e6e6')]);
   } else {
-    parts.push([new THREE.IcosahedronGeometry(2.6, 0).scale(1, 0.85, 1).translate(0, 4.4, 0), new THREE.Color('#ffffff')]);
+    parts.push([new THREE.IcosahedronGeometry(2.2, 1).scale(1, 0.82, 1).translate(0, 4.3, 0), new THREE.Color('#ffffff')]);
+    parts.push([new THREE.IcosahedronGeometry(1.6, 0).scale(1, 0.85, 1).translate(1.3, 3.7, 0.6), new THREE.Color('#ececec')]);
+    parts.push([new THREE.IcosahedronGeometry(1.5, 0).scale(1, 0.85, 1).translate(-1.1, 3.9, -0.8), new THREE.Color('#f4f4f4')]);
   }
   const geometries = parts.map(([g, colour]) => {
-    const flat = g.index ? g.toNonIndexed() : g;
-    const count = flat.attributes.position.count;
+    g.deleteAttribute('uv');
+    const count = g.attributes.position.count;
     const colours = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) colours.set([colour.r, colour.g, colour.b], i * 3);
-    flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    flat.deleteAttribute('uv');
-    return flat;
+    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    return g.index ? g.toNonIndexed() : g;
   });
-  const merged = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'color']) {
-    const arrays = geometries.map((g) => g.attributes[name].array);
-    const total = arrays.reduce((n, a) => n + a.length, 0);
-    const joined = new Float32Array(total);
-    let offset = 0;
-    for (const a of arrays) {
-      joined.set(a, offset);
-      offset += a.length;
-    }
-    merged.setAttribute(name, new THREE.BufferAttribute(joined, 3));
-  }
-  return merged;
+  const merged = mergeGeometries(geometries, false);
+  for (const g of geometries) g.dispose();
+  // Rounded shading: vertices welded by position and colour, normals averaged, so crowns read as soft masses.
+  merged.deleteAttribute('normal');
+  const welded = mergeVertices(merged);
+  merged.dispose();
+  welded.computeVertexNormals();
+  return welded;
+}
+
+/** The low-poly stand-in kinds: { conifer, broadleaf }, each { parts, tints, scale }. Owned by the woods. */
+export function standInKinds() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  return {
+    conifer: { parts: [{ geometry: standInGeometry('conifer'), material }], tints: ['#3f5d36', '#2f4a2d'], scale: [0.75, 1.6], owned: true },
+    broadleaf: { parts: [{ geometry: standInGeometry('broadleaf'), material }], tints: ['#6f8f3e', '#556f34'], scale: [0.75, 1.6], owned: true },
+  };
 }
 
 /** Whether a tree may stand at (x, z): not on the airfield or its approach lanes, nor at the lighthouse. */
@@ -52,11 +67,26 @@ function clearOfFacilities(x, z) {
   return Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 60;
 }
 
-/** Plants the island's trees. `density` scales the count (graphics preset). */
-export function createVegetation(field, density = 1) {
+/** Whether (x, z) is within 60 m of a mission leg that passes under 70 m above the ground there. */
+function nearLowLeg(x, z, groundHeight, legs) {
+  for (const leg of legs) {
+    const dx = leg.bx - leg.ax;
+    const dz = leg.bz - leg.az;
+    const t = Math.min(1, Math.max(0, ((x - leg.ax) * dx + (z - leg.az) * dz) / (dx * dx + dz * dz || 1)));
+    const d = Math.hypot(x - (leg.ax + dx * t), z - (leg.az + dz * t));
+    if (d < 60 && leg.ay + (leg.by - leg.ay) * t - groundHeight < 70) return true;
+  }
+  return false;
+}
+
+/**
+ * Plants the island's trees. `density` scales the count (graphics preset); `legs` are the mission legs to keep
+ * clear ({ ax, ay, az, bx, by, bz }); `kinds` replaces the stand-ins. Returns a group with update(camera).
+ */
+export function createVegetation(field, density = 1, { legs = [], kinds = standInKinds(), drawDistance = 3600 } = {}) {
   const random = createRandom(WORLD_SEED + 505);
   const ground = {};
-  const spots = { conifer: [], broadleaf: [] };
+  const spots = new Map();
   const spacing = 19 / Math.sqrt(Math.max(density, 0.2));
   for (let z = -field.half + 40; z < field.half - 40; z += spacing) {
     for (let x = -field.half + 40; x < field.half - 40; x += spacing) {
@@ -66,36 +96,72 @@ export function createVegetation(field, density = 1) {
       if (forest < 0.12 && random() > 0.025) continue;
       sampleGround(field, px, pz, ground);
       if (ground.height < 5 || ground.height > 300 || ground.slope > 0.62) continue;
-      if (!clearOfFacilities(px, pz)) continue;
+      if (!clearOfFacilities(px, pz) || nearLowLeg(px, pz, ground.height, legs)) continue;
       const kind = ground.height > 70 || ground.slope > 0.3 ? 'conifer' : random() < 0.65 ? 'broadleaf' : 'conifer';
-      spots[kind].push({ x: px, y: ground.height - 0.3, z: pz, scale: 0.75 + random() * 0.85, turn: random() * Math.PI * 2, tint: random() });
+      const key = `${kind}:${Math.floor((px + field.half) / CHUNK)}:${Math.floor((pz + field.half) / CHUNK)}`;
+      if (!spots.has(key)) spots.set(key, { kind, list: [] });
+      spots.get(key).list.push({ x: px, y: ground.height - 0.3, z: pz, scale: random(), turn: random() * Math.PI * 2, tint: random() });
     }
   }
+
   const group = new THREE.Group();
   group.name = 'trees';
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const matrix = new THREE.Matrix4();
   const rotation = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
-  const tints = {
-    conifer: [new THREE.Color('#3f5d36'), new THREE.Color('#2f4a2d')],
-    broadleaf: [new THREE.Color('#6f8f3e'), new THREE.Color('#556f34')],
-  };
+  const place = new THREE.Vector3();
+  const size = new THREE.Vector3();
   const colour = new THREE.Color();
-  for (const kind of ['conifer', 'broadleaf']) {
-    const list = spots[kind];
-    if (list.length === 0) continue;
-    const mesh = new THREE.InstancedMesh(treeGeometry(kind), material, list.length);
-    list.forEach((t, i) => {
-      rotation.setFromAxisAngle(up, t.turn);
-      matrix.compose(new THREE.Vector3(t.x, t.y, t.z), rotation, new THREE.Vector3(t.scale, t.scale * (0.9 + t.tint * 0.3), t.scale));
-      mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, colour.copy(tints[kind][0]).lerp(tints[kind][1], t.tint));
-    });
-    mesh.castShadow = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
+  const chunks = [];
+  let count = 0;
+  for (const { kind, list } of spots.values()) {
+    const def = kinds[kind];
+    if (!def) continue;
+    const tints = def.tints.map((hex) => new THREE.Color(hex));
+    const chunk = new THREE.Group();
+    const centre = new THREE.Vector3();
+    for (const part of def.parts) {
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+      list.forEach((t, i) => {
+        rotation.setFromAxisAngle(up, t.turn);
+        const s = def.scale[0] + (def.scale[1] - def.scale[0]) * t.scale;
+        matrix.compose(place.set(t.x, t.y, t.z), rotation, size.set(s, s * (0.9 + t.tint * 0.3), s));
+        mesh.setMatrixAt(i, matrix);
+        if (part.tinted !== false) mesh.setColorAt(i, colour.copy(tints[0]).lerp(tints[1], t.tint));
+      });
+      mesh.castShadow = true;
+      mesh.computeBoundingSphere();
+      centre.copy(mesh.boundingSphere.center);
+      chunk.add(mesh);
+    }
+    chunk.userData.centre = centre;
+    chunks.push(chunk);
+    group.add(chunk);
+    count += list.length;
   }
-  group.userData.count = spots.conifer.length + spots.broadleaf.length;
+  group.userData = { count, kinds, chunks, drawDistance };
+  /** Hides chunks beyond the draw distance. */
+  group.userData.update = (camera) => {
+    const far = group.userData.drawDistance + CHUNK * 0.7;
+    for (const chunk of chunks) chunk.visible = chunk.userData.centre.distanceTo(camera.position) < far;
+  };
   return group;
+}
+
+/** Frees the instance buffers of a woods group and, for kinds it owns, their geometry and material. */
+export function disposeVegetation(group) {
+  const materials = new Set();
+  const geometries = new Set();
+  for (const chunk of group.userData.chunks ?? []) {
+    for (const mesh of chunk.children) {
+      mesh.dispose();
+      geometries.add(mesh.geometry);
+      materials.add(mesh.material);
+    }
+  }
+  const owned = Object.values(group.userData.kinds ?? {}).some((k) => k.owned);
+  if (owned) {
+    for (const g of geometries) g.dispose();
+    for (const m of materials) m.dispose();
+  }
 }

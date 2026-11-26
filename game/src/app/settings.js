@@ -25,7 +25,7 @@ function writeJson(key, value) {
 /** Loads settings, falling back to defaults (and to the system's reduced-motion preference). */
 export function loadSettings() {
   const prefersReducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const defaults = { graphics: 'high', showFps: false, invertPitch: false, assist: true, reduceMotion: prefersReducedMotion, mouseSensitivity: 1, volume: 0.7 };
+  const defaults = { graphics: 'high', aircraft: 'mig-23mld', showFps: false, invertPitch: false, assist: true, reduceMotion: prefersReducedMotion, mouseSensitivity: 1, volume: 0.7 };
   const saved = readJson(SETTINGS_KEY) ?? {};
   return { ...defaults, ...saved };
 }

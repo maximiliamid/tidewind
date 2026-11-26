@@ -4,10 +4,10 @@ import * as THREE from 'three';
 
 /** Graphics presets. Draw distance is the fog's far edge; shadows follow the aircraft only. */
 export const GRAPHICS_PRESETS = Object.freeze({
-  low: { label: 'Low', pixelRatio: 0.75, shadows: false, shadowSize: 512, drawDistance: 6000, vegetation: 0.35 },
-  medium: { label: 'Medium', pixelRatio: 1, shadows: true, shadowSize: 1024, drawDistance: 8000, vegetation: 0.65 },
-  high: { label: 'High', pixelRatio: 1.25, shadows: true, shadowSize: 2048, drawDistance: 9500, vegetation: 1 },
-  ultra: { label: 'Ultra', pixelRatio: 2, shadows: true, shadowSize: 4096, drawDistance: 11000, vegetation: 1.3 },
+  low: { label: 'Low', pixelRatio: 0.75, shadows: false, shadowSize: 512, drawDistance: 6000, vegetation: 0.35, treeDistance: 1800 },
+  medium: { label: 'Medium', pixelRatio: 1, shadows: true, shadowSize: 1024, drawDistance: 8000, vegetation: 0.65, treeDistance: 2600 },
+  high: { label: 'High', pixelRatio: 1.25, shadows: true, shadowSize: 2048, drawDistance: 9500, vegetation: 1, treeDistance: 3600 },
+  ultra: { label: 'Ultra', pixelRatio: 2, shadows: true, shadowSize: 4096, drawDistance: 11000, vegetation: 1.3, treeDistance: 5200 },
 });
 
 /** Creates the WebGL renderer on `canvas`, or throws with a readable reason when WebGL is unavailable. */

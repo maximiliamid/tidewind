@@ -5,12 +5,12 @@
 import * as THREE from 'three';
 import { MS_TO_KNOTS, clamp, compassHeading, formatClock } from '../core/math-utils.js';
 import { copyQuat, copyVec } from '../core/vector-math.js';
-import { SKERRY_TW7 } from '../flight/aircraft-spec.js';
+import { aircraftById } from '../flight/aircraft-profiles.js';
 import { checkAirframeContacts, createContactReport } from '../flight/airframe-contacts.js';
 import { addDamage, createAircraftSystems, overallDamage, stepSystems } from '../flight/aircraft-systems.js';
 import { createFlightBody, placeOnGround, stepFlight } from '../flight/flight-dynamics.js';
 import { createGateCourse, disposeObject } from '../mission/gate-course.js';
-import { MISSIONS, RUNWAY_09_START, missionById } from '../mission/mission-catalog.js';
+import { MISSIONS, RUNWAY_09_START, missionById, missionForLayout } from '../mission/mission-catalog.js';
 import { createMissionRun, recordDrop, scoreRun, updateMissionRun } from '../mission/mission-run.js';
 import { createSupplyDrops, rateDrop } from '../mission/supply-drops.js';
 import { describeCrash } from '../mission/touchdown-judge.js';
@@ -18,12 +18,21 @@ import { createTutorialCoach, currentPrompt, updateTutorialCoach } from '../miss
 import { loadBestResults, recordResult, saveSettings } from './settings.js';
 
 const STEP = 1 / 120;
-const spec = SKERRY_TW7;
 const projected = new THREE.Vector3();
 const scratch = new THREE.Vector3();
 
 export function createGameSession(parts) {
-  const { sceneRenderer, world, airfield, obstacles, aircraft, chase, effects, hud, screens, input, settings, sun, followWithShadow } = parts;
+  const { sceneRenderer, world, airfield, obstacles, fleet, chase, effects, hud, screens, input, settings, sun, followWithShadow } = parts;
+  /** The aircraft flown this run: its profile, spec and model. Chosen from the settings at each mission start. */
+  let profile = aircraftById(parts.pickAircraft());
+  let spec = profile.spec;
+  let aircraft = fleet[profile.id];
+  function selectAircraft() {
+    profile = aircraftById(parts.pickAircraft());
+    spec = profile.spec;
+    for (const [id, model] of Object.entries(fleet)) if (model) model.root.visible = id === profile.id;
+    aircraft = fleet[profile.id];
+  }
   const scene = sceneRenderer.scene;
   const camera = sceneRenderer.camera;
   const report = createContactReport();
@@ -34,7 +43,7 @@ export function createGameSession(parts) {
     state: 'title',
     menuReturn: null,
     mission: MISSIONS[0],
-    body: createFlightBody(),
+    body: createFlightBody(spec),
     systems: createAircraftSystems(60),
     run: null,
     course: null,
@@ -81,6 +90,8 @@ export function createGameSession(parts) {
   }
 
   const windAt = (position, out) => world.windAt(position, world.time, out);
+  /** Best results are kept per aircraft; the Skerry keeps the plain mission id its earlier saves used. */
+  const resultKey = (mission) => (profile.id === 'skerry-tw7' ? mission.id : `${mission.id}@${profile.id}`);
 
   function dropCrate() {
     const run = game.run;
@@ -93,6 +104,8 @@ export function createGameSession(parts) {
   }
 
   function showTitle(notice) {
+    selectAircraft();
+    game.body = createFlightBody(spec);
     game.state = 'title';
     input.setEnabled(false);
     hud.clear();
@@ -105,18 +118,19 @@ export function createGameSession(parts) {
     chase.state.orbitRadius = 30;
     chase.state.orbitHeight = 7;
     chase.state.orbitShift = 11;
-    screens.showTitle(MISSIONS, loadBestResults(), notice);
+    screens.showTitle(MISSIONS.map((m) => missionForLayout(m, profile.layout)), loadBestResults(), notice, profile, resultKey);
   }
 
   function startMission(id) {
-    const mission = missionById(id);
+    selectAircraft();
+    const mission = missionForLayout(missionById(id), profile.layout);
     game.mission = mission;
-    game.body = createFlightBody();
+    game.body = createFlightBody(spec);
     placeOnGround(game.body, RUNWAY_09_START.x, RUNWAY_09_START.z, RUNWAY_09_START.headingDeg, world);
     game.systems = createAircraftSystems(mission.fuelLitres);
     setCourse(mission);
-    game.run = createMissionRun(mission, game.course.frames);
-    game.coach = mission.kind === 'tutorial' ? createTutorialCoach() : null;
+    game.run = createMissionRun(mission, game.course.frames, profile.touchdownSink);
+    game.coach = mission.kind === 'tutorial' ? createTutorialCoach(profile.tutorial) : null;
     game.checkpoint = null;
     game.toasts = [];
     game.crashInfo = null;
@@ -124,7 +138,7 @@ export function createGameSession(parts) {
     effects.clear();
     input.reset(0);
     input.setEnabled(true);
-    chase.snapBehind(game.body, groundAt(game.body.position.x, game.body.position.z));
+    chase.snapBehind(game.body, groundAt(game.body.position.x, game.body.position.z), profile.camera);
     screens.hideAll();
     game.state = 'flying';
     toast(mission.kind === 'tutorial' ? 'First flight: follow the instructions at the top' : 'Ready on runway 09. Open the throttle to start the clock');
@@ -133,7 +147,7 @@ export function createGameSession(parts) {
   function snapshot() {
     const b = game.body;
     return {
-      body: { position: copyVec({}, b.position), velocity: copyVec({}, b.velocity), orientation: copyQuat({}, b.orientation), pitchRate: b.pitchRate, yawRate: b.yawRate, rollRate: b.rollRate, time: b.time },
+      body: { position: copyVec({}, b.position), velocity: copyVec({}, b.velocity), orientation: copyQuat({}, b.orientation), pitchRate: b.pitchRate, yawRate: b.yawRate, rollRate: b.rollRate, time: b.time, chute: b.chute },
       systems: { ...game.systems },
       run: { nextGate: game.run.nextGate, elapsed: game.run.elapsed, phase: game.run.phase },
       throttle: input.controls.throttle,
@@ -150,7 +164,9 @@ export function createGameSession(parts) {
     copyVec(b.position, cp.body.position);
     copyVec(b.velocity, cp.body.velocity);
     copyQuat(b.orientation, cp.body.orientation);
-    Object.assign(b, { pitchRate: cp.body.pitchRate, yawRate: cp.body.yawRate, rollRate: cp.body.rollRate, time: cp.body.time });
+    Object.assign(b, { pitchRate: cp.body.pitchRate, yawRate: cp.body.yawRate, rollRate: cp.body.rollRate, time: cp.body.time, chute: cp.body.chute ?? 'stowed' });
+    // The wheels' contact state is from the crash site, not the checkpoint: clear it so nothing reads it as rolling.
+    Object.assign(b.gear, { wheelsOnGround: 0, mainOnGround: 0, maxSinkRate: 0, wheelInWater: false });
     game.systems = { ...cp.systems };
     Object.assign(game.run, { nextGate: cp.run.nextGate, elapsed: cp.run.elapsed + 5, phase: cp.run.phase, touchdown: null, airborneFor: 2 });
     input.reset(cp.throttle);
@@ -158,7 +174,7 @@ export function createGameSession(parts) {
     input.controls.flaps = cp.flapNotch / 2;
     if (game.coach && cp.coachStep !== null) game.coach.step = cp.coachStep;
     effects.clear();
-    chase.snapBehind(b, groundAt(b.position.x, b.position.z));
+    chase.snapBehind(b, groundAt(b.position.x, b.position.z), profile.camera);
     screens.hideAll();
     input.setEnabled(true);
     game.state = 'flying';
@@ -196,7 +212,7 @@ export function createGameSession(parts) {
     const damage = overallDamage(game.systems);
     const result = scoreRun(game.run, fuelLeft, damage);
     const td = game.run.touchdown;
-    const { improved, best } = recordResult(game.mission.id, { score: result.score, time: result.elapsed, grade: result.grade, medal: result.medal, date: new Date().toISOString().slice(0, 10) });
+    const { improved, best } = recordResult(resultKey(game.mission), { score: result.score, time: result.elapsed, grade: result.grade, medal: result.medal, date: new Date().toISOString().slice(0, 10) });
     const rows = [
       ['Run time', formatClock(result.elapsed)],
       game.mission.kind === 'drops'
@@ -247,10 +263,15 @@ export function createGameSession(parts) {
           if (change.graphics) parts.applyGraphics(settings.graphics);
         },
         () => (from === 'pause' ? screens.showPause() : showTitle()),
+        parts.aircraftChoices(),
       );
     },
     openControls(from) {
-      screens.showControls(() => (from === 'pause' ? screens.showPause() : showTitle()));
+      const afterburner = parts.aircraftChoices().some((a) => aircraftById(a.id).spec.engine === 'jet');
+      screens.showControls(() => (from === 'pause' ? screens.showPause() : showTitle()), { afterburner });
+    },
+    openCredits(from) {
+      screens.showCredits(() => (from === 'pause' ? screens.showPause() : showTitle()));
     },
   };
 
@@ -358,7 +379,7 @@ export function createGameSession(parts) {
     if (airborne && timeToGround < 5 && b.heightAboveGround < 90 && !landing) list.push('PULL UP');
     if (airborne && b.stall > 0.55 && b.airspeed > 5) list.push('STALL');
     if (!game.systems.engineRunning) list.push('ENGINE OUT');
-    else if (game.systems.fuelLitres / spec.fuelCapacityLitres < 0.1) list.push('LOW FUEL');
+    else if (game.systems.fuelLitres < Math.min(0.1 * spec.fuelCapacityLitres, 0.25 * game.systems.fuelStartLitres)) list.push('LOW FUEL');
     if (b.airspeed > spec.vneMs * 0.95) list.push('OVERSPEED');
     return list.slice(0, 2);
   }
@@ -410,6 +431,8 @@ export function createGameSession(parts) {
       systems: game.systems,
       controls: input.controls,
       spec,
+      profile,
+      gauge: profile.gauge,
       mission: { title: game.mission.title, status, gateIndex: run.nextGate, gateCount: frames.length, elapsed: run.elapsed, par: game.mission.par ? game.mission.par.gold : null },
       gate: game.state === 'flying' ? gate : null,
       gateBearingDeg,
@@ -420,7 +443,7 @@ export function createGameSession(parts) {
       wind: { fromDeg: b.windFromDeg, knots: b.windSpeed * MS_TO_KNOTS },
       fps: settings.showFps ? game.fps : null,
       showAgl: b.heightAboveGround * 3.28084 < 1000,
-      stallKnots: input.controls.flaps > 0.4 ? 44 : 50,
+      stallKnots: input.controls.flaps > 0.4 ? profile.stallKnots.flaps : profile.stallKnots.clean,
     };
   }
 
@@ -469,12 +492,14 @@ export function createGameSession(parts) {
       aircraft.root.visible = game.state !== 'crashed';
       const approach = game.run && (game.run.phase === 'landing' || game.run.phase === 'rolling') ? clamp(1 - game.body.heightAboveGround / 150, 0, 1) : 0;
       chase.state.distanceScale = game.farCamera ? 1.8 : 1;
-      if (game.state !== 'paused') chase.update(dt, game.body, { approach, groundAt, reduceMotion: settings.reduceMotion, distanceScale: game.farCamera ? 1.8 : 1 });
+      if (game.state !== 'paused') chase.update(dt, game.body, { approach, groundAt, reduceMotion: settings.reduceMotion, distanceScale: game.farCamera ? 1.8 : 1, framing: profile.camera, lift: game.body.chute === 'open' ? 1 : 0 });
       chase.setLook(input.mouse.lookYaw, input.mouse.lookPitch);
       if (game.course && game.run) game.course.show(game.run.nextGate, new THREE.Vector3(game.body.position.x, game.body.position.y, game.body.position.z), dt, settings.reduceMotion);
       followWithShadow(sun, game.body.position);
       parts.ambience(dt, game.body);
       parts.sound.update({
+        voice: profile.voice,
+        reheat: game.systems.reheat ?? 0,
         rpm: game.systems.rpm,
         airspeed: game.body.airspeed,
         stall: game.body.gear.wheelsOnGround === 0 ? game.body.stall : 0,
