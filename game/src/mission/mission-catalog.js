@@ -97,7 +97,11 @@ export const MISSIONS = Object.freeze([
       { x: -300, z: -330, radius: 25, label: 'Windgap camp' },
     ],
     // Par from the route length at about 220 kt (takeoff east, back west to Lantern Head, the Windgap, land).
-    jet: { fuelLitres: 900, par: { gold: 175, silver: 210, bronze: 250 } },
+    jet: {
+      fuelLitres: 900,
+      par: { gold: 175, silver: 210, bronze: 250 },
+      summary: 'Two crates for the island: one for the Lantern Head cottage, one for the shepherds in the Windgap. At jet speed a crate flies on for some 200 m: the sight marks where it would land in still air, so release as it crosses the mark, a little upwind of it when the smoke leans. Then land.',
+    },
   },
 ]);
 

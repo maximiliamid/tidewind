@@ -80,6 +80,39 @@ export function createSupplyDrops(mission, field, scene) {
     get crateFalling() {
       return crates.some((c) => !c.landed);
     },
+    /**
+     * Where a crate released now would land in still air, flown with the same drag and canopy as a real one:
+     * the jet's release sight. The wind's drift stays the pilot's to read from the smoke. Fills `out` with
+     * { x, y, z, seconds } and returns it.
+     */
+    predictStillAir(body, out) {
+      let px = body.position.x, py = body.position.y - 1.2, pz = body.position.z;
+      let vx = body.velocity.x, vy = body.velocity.y - 1, vz = body.velocity.z;
+      const dt = 1 / 60;
+      let age = 0;
+      for (let i = 0; i < 3600; i += 1) {
+        age += dt;
+        const drag = age > CANOPY_AFTER ? CANOPY_DRAG : CRATE_DRAG;
+        const speed = Math.hypot(vx, vy, vz);
+        vx -= drag * speed * vx * dt;
+        vy -= drag * speed * vy * dt + 9.81 * dt;
+        vz -= drag * speed * vz * dt;
+        px += vx * dt;
+        py += vy * dt;
+        pz += vz * dt;
+        sampleGround(field, px, pz, ground);
+        const floor = Math.max(ground.height, 0);
+        if (py <= floor + 0.55) {
+          py = floor;
+          break;
+        }
+      }
+      out.x = px;
+      out.y = py;
+      out.z = pz;
+      out.seconds = age;
+      return out;
+    },
     /** Releases a crate from the aircraft's position with its velocity, aimed at mark `index`. */
     release(body, index) {
       const crate = createCrateMesh();

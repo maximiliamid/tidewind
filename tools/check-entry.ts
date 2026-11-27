@@ -199,6 +199,10 @@ if (first.status === 0 && second.status === 0) {
   report(game.length <= 993 && gameBytes <= 48 * 1024 * 1024 && !longPath && !symlink, 'game_files: within caps, no symlinks', `${game.length} entries, ${(gameBytes / 1048576).toFixed(2)} MiB`);
   const index = game.find((e) => e.path === 'index.html' && !e.isDirectory);
   report(index !== undefined && index.bytes <= 1024 * 1024, 'game_files: index.html is a file under 1 MiB');
+  // The hosted site (top 10 only) leaves out files of types it does not serve: the kit CLI's HOSTED_EXTENSIONS.
+  const HOSTED = new Set('.html .htm .css .js .mjs .json .map .txt .md .xml .csv .svg .png .jpg .jpeg .gif .webp .avif .ico .woff .woff2 .ttf .otf .wasm .mp3 .ogg .wav .m4a .mp4 .webm .glb .gltf .bin'.split(' '));
+  const unhosted = game.filter((e) => !e.isDirectory).filter((e) => { const name = e.path.slice(e.path.lastIndexOf('/') + 1); const dot = name.lastIndexOf('.'); return !HOSTED.has(dot > 0 ? name.slice(dot).toLowerCase() : ''); });
+  report(unhosted.length === 0, 'game_files: every file is a type the hosted site serves', unhosted.slice(0, 4).map((e) => e.path).join(', ') || 'ok');
 
   if (index) {
     checkReferences(gameDir);

@@ -51,7 +51,8 @@ Ultimate Stylized Nature, by Quaternius
 Kloppenheim 06 (Pure Sky), 2K HDR, by Greg Zaal and Jarod Guest
   Source: https://polyhaven.com/a/kloppenheim_06_puresky
   Licence: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
-  File: assets/sky/kloppenheim_06_puresky_2k.hdr, unchanged.
+  File: assets/sky/kloppenheim_06_puresky_2k.hdr.bin: the .hdr file, byte for byte, renamed so the
+  hosted site serves it (it does not serve .hdr files).
   Changes: turned about the vertical at run time (by about 114 degrees) so its sun, 4.7 degrees up,
   lines up with the game's sun; its horizon colours, measured in 15 degree steps, colour the fog.
 

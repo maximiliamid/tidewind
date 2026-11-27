@@ -204,6 +204,41 @@ export function createHud(canvas) {
     g.restore();
   }
 
+  /**
+   * The jet's release sight on a Supply Drop: a fall line from the flight-path marker to a pipper where a crate
+   * released now would land in still air, and RELEASE once that point is inside the mark's ring.
+   */
+  function drawDropCue(view) {
+    const cue = view.dropCue;
+    if (!cue || !cue.onScreen) return;
+    const s = scale;
+    g.save();
+    g.lineCap = 'round';
+    for (const [stroke, lineWidth] of [[COLOURS.outline, 4 * s], [cue.onMark ? COLOURS.orange : COLOURS.chalk, 1.6 * s]]) {
+      g.strokeStyle = stroke;
+      g.lineWidth = lineWidth;
+      g.beginPath();
+      if (view.flightPath) {
+        g.moveTo(view.flightPath.x, view.flightPath.y + 10 * s);
+        g.lineTo(cue.x, cue.y - 7 * s);
+      }
+      g.moveTo(cue.x + 7 * s, cue.y);
+      g.arc(cue.x, cue.y, 7 * s, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.fillStyle = cue.onMark ? COLOURS.orange : COLOURS.chalk;
+    g.beginPath();
+    g.arc(cue.x, cue.y, 1.8 * s, 0, Math.PI * 2);
+    g.fill();
+    if (cue.onMark) {
+      g.font = FONT.value(15 * s);
+      g.textAlign = 'center';
+      g.textBaseline = 'bottom';
+      outlinedText(g, 'RELEASE', cue.x, cue.y - 12 * s, COLOURS.orange, 3.5 * s);
+    }
+    g.restore();
+  }
+
   /** Orange corner brackets around the next gate, or an edge chevron pointing to it when off screen. */
   function drawGateMarker(view) {
     const gate = view.gate;
@@ -230,6 +265,7 @@ export function createHud(canvas) {
       g.textAlign = 'center';
       g.textBaseline = 'top';
       outlinedText(g, `${gate.label}  ${gate.distanceText}`, gate.x, gate.y + half + 6 * s, COLOURS.chalk, 3.5 * s);
+      if (gate.cueText) outlinedText(g, gate.cueText, gate.x, gate.y + half + 24 * s, COLOURS.orange, 3.5 * s);
     } else {
       const margin = 46 * s;
       const ex = clamp(width / 2 + Math.cos(gate.angle) * width, margin, width - margin);
@@ -371,6 +407,7 @@ export function createHud(canvas) {
       g.clearRect(0, 0, width, height);
       const body = view.body;
       drawGateMarker(view);
+      drawDropCue(view);
       drawFlightPathMarker(view);
       drawRunCard(view);
       drawHeadingTape(view);

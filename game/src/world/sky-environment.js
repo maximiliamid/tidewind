@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import { loadHdrTexture } from './hdr-texture.js';
 
-const HDR_URL = './assets/sky/kloppenheim_06_puresky_2k.hdr';
+// The Radiance file, unchanged, with a .bin name: make.fun's hosted site leaves out files of types it does not
+// serve, and .hdr is not one of them (.bin is). hdr-texture.js reads the bytes whatever the name.
+const HDR_URL = './assets/sky/kloppenheim_06_puresky_2k.hdr.bin';
 /** Where the HDR's sun is in the image: u across (0..1). */
 const HDR_SUN_U = 0.613;
 

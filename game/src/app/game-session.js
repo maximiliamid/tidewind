@@ -396,6 +396,7 @@ export function createGameSession(parts) {
     return { x: sx, y: sy, behind, onScreen: !behind && projected.x > -0.95 && projected.x < 0.95 && projected.y > -0.95 && projected.y < 0.95 };
   }
 
+  const cueHit = {};
   function hudView(width, height) {
     const b = game.body;
     const run = game.run;
@@ -420,6 +421,20 @@ export function createGameSession(parts) {
       label: next ? `${game.mission.kind === 'drops' ? 'Drop' : 'Gate'} ${run.nextGate + 1}` : 'Calder Field',
       distanceText: distance > 1500 ? `${(distance / 1000).toFixed(1)} km` : `${Math.round(distance / 10) * 10} m`,
     };
+    // The jet's release sight: where a crate let go now would land in still air, whether that is on the mark, and
+    // (under the drop label, which stays in view) how many seconds until it gets there along the track.
+    let dropCue = null;
+    if (profile.dropSight && game.drops && next && game.state === 'flying' && !game.drops.crateFalling && b.gear.wheelsOnGround === 0) {
+      const hit = game.drops.predictStillAir(b, cueHit);
+      const at = toScreen(hit.x, hit.y, hit.z, width, height);
+      const ground = Math.hypot(b.velocity.x, b.velocity.z) || 1;
+      const dx = next.centre.x - hit.x, dz = next.centre.z - hit.z;
+      const along = (dx * b.velocity.x + dz * b.velocity.z) / ground;
+      const onMark = Math.hypot(dx, dz) <= next.radius;
+      dropCue = { x: at.x, y: at.y, onScreen: at.onScreen, onMark };
+      if (onMark) gate.cueText = 'RELEASE';
+      else if (along > 0 && along / ground < 12) gate.cueText = `release in ${Math.ceil(along / ground)} s`;
+    }
     const speed = Math.hypot(b.velocity.x, b.velocity.y, b.velocity.z);
     const fpv = speed > 10 ? toScreen(b.position.x + b.velocity.x * 3, b.position.y + b.velocity.y * 3, b.position.z + b.velocity.z * 3, width, height) : null;
     let status = 'Open the throttle to start the clock';
@@ -440,6 +455,7 @@ export function createGameSession(parts) {
       gate: game.state === 'flying' ? gate : null,
       gateBearingDeg,
       flightPath: fpv && fpv.onScreen ? { visible: true, x: fpv.x, y: fpv.y } : null,
+      dropCue,
       warnings: game.state === 'flying' ? warnings() : [],
       coach: game.state === 'flying' ? coachPrompt : null,
       toasts: game.toasts,
